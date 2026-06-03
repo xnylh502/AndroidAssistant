@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Linodx</string>
+    <string name="device_control_accessibility_description">Allow Linodx Agent to scan the current screen and perform user-approved touch gestures for phone automation.</string>
+</resources>

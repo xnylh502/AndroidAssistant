@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Linodx 代码编辑器</title>
+<style>
+/* ═══════════════════════════════════════════════════════════
+   Linodx Code Editor — Full VS Code Mobile Experience
+   Complete standalone editor with all UI chrome
+   Zero CDN dependencies, works fully offline
+   ═══════════════════════════════════════════════════════════ */
+:root {
+  /* VS Code Dark+ Theme */
+  --titlebar-bg: #323233; --titlebar-fg: #cccccc;
+  --activitybar-bg: #333333; --activitybar-fg: #ffffff; --activitybar-inactive: #858585;
+  --sidebar-bg: #252526; --sidebar-fg: #cccccc; --sidebar-header: #bbbbbb;
+  --sidebar-hover: #2a2d2e; --sidebar-selected: #37373d; --sidebar-indent: #585858;
+  --tab-bg: #1e1e1e; --tab-active-bg: #1e1e1e; --tab-inactive-bg: #2d2d2d;
+  --tab-active-fg: #ffffff; --tab-inactive-fg: #969696;
+  --tab-border: #252526; --tab-active-border-top: #1e1e1e; --tab-active-border-bottom: #1e1e1e;
+  --editor-bg: #1e1e1e; --editor-fg: #d4d4d4;
+  --gutter-bg: #1e1e1e; --gutter-fg: #858585; --gutter-active: #c6c6c6;
+  --active-line: #2a2d2e; --selection: #264f78; --cursor: #aeafad;
+  --border: #3c3c3c; --scrollbar: #424242;
+  --statusbar-bg: #007acc; --statusbar-fg: #ffffff;
+  --toolbar-bg: #252526; --toolbar-btn-bg: #3c3c3c; --toolbar-btn-fg: #cccccc;
+  --search-bg: #252526; --search-input-bg: #3c3c3c;
+  --match-bg: rgba(234,179,8,0.3); --match-border: #e8b308;
+  --minimap-bg: #1e1e1e;
+  --breadcrumb-bg: #1e1e1e; --breadcrumb-fg: #a9a9a9;
+  /* Syntax — VS Code Dark+ */
+  --kw: #569cd6; --str: #ce9178; --num: #b5cea8; --comment: #6a9955;
+  --fn: #dcdcaa; --type: #4ec9b0; --op: #d4d4d4; --preproc: #c586c0;
+  --punct: #808080; --const: #4fc1ff; --param: #9cdcfe; --macro: #dcdcaa;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--editor-bg); color: var(--editor-fg); }
+
+/* ─── Editor Layout ──────────────────────────────────── */
+#editor-container {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  background: var(--bg); font-family: "Cascadia Code","Fira Code","JetBrains Mono","Consolas","Courier New",monospace;
+}
+#editor-main { flex: 1; display: flex; position: relative; overflow: hidden; }
+
+/* ─── Line Number Gutter ─────────────────────────────── */
+#gutter {
+  min-width: 48px; padding: 0 8px 0 12px; overflow: hidden;
+  background: var(--gutter-bg); color: var(--gutter-fg);
+  text-align: right; user-select: none; -webkit-user-select: none;
+  font-size: 14px; line-height: 1.6; white-space: nowrap;
+  border-right: 1px solid var(--border);
+}
+#gutter .ln { display: block; height: calc(14px * 1.6); }
+#gutter .ln.active { color: var(--gutter-active); font-weight: bold; }
+
+/* ─── Code Area (textarea + highlight overlay) ───────── */
+#code-wrapper { flex: 1; position: relative; overflow: hidden; }
+
+#highlight-layer, #textarea {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  font-family: inherit; font-size: 14px; line-height: 1.6;
+  padding: 0 12px; white-space: pre; overflow: auto;
+  tab-size: 4; -moz-tab-size: 4;
+}
+#highlight-layer {
+  pointer-events: none; z-index: 1; color: var(--fg); background: transparent;
+  word-wrap: normal; overflow-wrap: normal;
+}
+#highlight-layer.wrap, #textarea.wrap {
+  white-space: pre-wrap; word-wrap: break-word; overflow-wrap: break-word;
+}
+#textarea {
+  z-index: 2; background: transparent; color: transparent;
+  caret-color: var(--cursor); border: none; outline: none; resize: none;
+  -webkit-text-fill-color: transparent;
+  word-wrap: normal; overflow-wrap: normal;
+}
+/* Active line highlight */
+#active-line-bg {
+  position: absolute; left: 0; width: 100%; height: calc(14px * 1.6);
+  background: var(--active-line); z-index: 0; pointer-events: none;
+  transition: top 0.05s ease-out;
+}
+
+/* Scrollbar */
+#textarea::-webkit-scrollbar, #highlight-layer::-webkit-scrollbar { width: 10px; height: 10px; }
+#textarea::-webkit-scrollbar-track { background: transparent; }
+#textarea::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 5px; }
+#textarea::-webkit-scrollbar-thumb:hover { opacity: 0.8; }
+
+/* ─── Bracket Match Highlight ────────────────────────── */
+.bracket-match {
+  background: var(--bracket-match); outline: 1px solid var(--bracket-border);
+  border-radius: 2px;
+}
+
+/* ─── Search Match Highlight ─────────────────────────── */
+.search-match { background: var(--match-bg); border: 1px solid var(--match-border); border-radius: 2px; }
+.search-match-current { background: rgba(234,179,8,0.6); border-color: #e0a800; }
+
+/* ─── Find/Replace Bar ───────────────────────────────── */
+#find-bar {
+  display: none; position: absolute; top: 0; right: 16px; z-index: 100;
+  background: var(--search-bg); border: 1px solid var(--border);
+  border-top: none; border-radius: 0 0 6px 6px; padding: 6px 10px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3); min-width: 320px; max-width: 90%;
+}
+#find-bar.show { display: flex; flex-direction: column; gap: 4px; }
+.find-row { display: flex; align-items: center; gap: 4px; }
+.find-input {
+  flex: 1; padding: 4px 8px; border: 1px solid var(--border); border-radius: 3px;
+  background: var(--search-input-bg); color: var(--fg); font-size: 13px;
+  font-family: inherit; outline: none; min-width: 0;
+}
+.find-input:focus { border-color: var(--search-btn); }
+.find-btn {
+  padding: 3px 6px; background: transparent; border: 1px solid transparent;
+  color: var(--fg); cursor: pointer; border-radius: 3px; font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+  min-width: 26px; height: 26px; opacity: 0.7;
+}
+.find-btn:hover { background: var(--toolbar-btn-bg); opacity: 1; }
+.find-btn.active { background: var(--search-btn); color: #fff; opacity: 1; }
+.find-count { font-size: 11px; color: var(--gutter-fg); white-space: nowrap; padding: 0 4px; }
+
+/* ─── Mobile Extra Keys Toolbar ──────────────────────── */
+#extra-keys {
+  display: none; height: 36px; background: var(--toolbar-bg);
+  border-top: 1px solid var(--border); overflow-x: auto; overflow-y: hidden;
+  white-space: nowrap; -webkit-overflow-scrolling: touch;
+  flex-shrink: 0;
+}
+#extra-keys.show { display: flex; align-items: center; padding: 0 4px; }
+.ek-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 36px; height: 28px; margin: 0 2px; padding: 0 8px;
+  background: var(--toolbar-btn-bg); color: var(--toolbar-btn-fg);
+  border: none; border-radius: 4px; font-family: inherit; font-size: 14px;
+  cursor: pointer; flex-shrink: 0;
+}
+.ek-btn:active { opacity: 0.6; }
+.ek-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+
+/* ─── Autocomplete Popup ─────────────────────────────── */
+#autocomplete {
+  display: none; position: absolute; z-index: 200;
+  background: var(--search-bg); border: 1px solid var(--border);
+  border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  max-height: 200px; overflow-y: auto; min-width: 200px; max-width: 350px;
+}
+#autocomplete.show { display: block; }
+.ac-item {
+  padding: 4px 10px; cursor: pointer; display: flex; align-items: center;
+  font-size: 13px; color: var(--fg); gap: 6px;
+}
+.ac-item:hover, .ac-item.selected { background: var(--selection); }
+.ac-icon { width: 16px; text-align: center; font-size: 11px; opacity: 0.7; }
+.ac-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-detail { font-size: 11px; opacity: 0.5; }
+
+/* ─── Syntax Highlighting Tokens ─────────────────────── */
+.tok-kw { color: var(--kw); } /* keywords */
+.tok-str { color: var(--str); } /* strings */
+.tok-num { color: var(--num); } /* numbers */
+.tok-cmt { color: var(--comment); font-style: italic; } /* comments */
+.tok-fn { color: var(--fn); } /* functions */
+.tok-type { color: var(--type); } /* types */
+.tok-op { color: var(--op); } /* operators */
+.tok-tag { color: var(--tag); } /* html tags */
+.tok-attr { color: var(--attr); } /* attributes */
+.tok-regex { color: var(--regex); } /* regex */
+.tok-punct { color: var(--punct); } /* punctuation */
+.tok-const { color: var(--const); } /* constants */
+.tok-builtin { color: var(--builtin); } /* builtins */
+.tok-dec { color: var(--decorator); } /* decorators */
+.tok-param { color: var(--param); } /* parameters */
+</style>
+</head>
+<body class="dark">
+
+<div id="editor-container">
+  <!-- Find/Replace Bar -->
+  <div id="find-bar">
+    <div class="find-row">
+      <input id="find-input" class="find-input" placeholder="Find" spellcheck="false">
+      <span id="find-count" class="find-count"></span>
+      <button class="find-btn" id="find-regex" title="Use Regex">.*</button>
+      <button class="find-btn" id="find-case" title="Match Case">Aa</button>
+      <button class="find-btn" id="find-prev" title="Previous">&#9650;</button>
+      <button class="find-btn" id="find-next" title="Next">&#9660;</button>
+      <button class="find-btn" id="find-close" title="Close">&#10005;</button>
+    </div>
+    <div class="find-row" id="replace-row" style="display:none">
+      <input id="replace-input" class="find-input" placeholder="Replace" spellcheck="false">
+      <button class="find-btn" id="replace-one" title="Replace">&#8594;</button>
+      <button class="find-btn" id="replace-all" title="Replace All">&#8644;</button>
+    </div>
+  </div>
+
+  <!-- Main Editor Area -->
+  <div id="editor-main">
+    <div id="gutter"></div>
+    <div id="code-wrapper">
+      <div id="active-line-bg"></div>
+      <div id="highlight-layer"></div>
+      <textarea id="textarea" spellcheck="false" autocapitalize="none" autocomplete="off" autocorrect="off"></textarea>
+    </div>
+  </div>
+
+  <!-- Autocomplete Popup -->
+  <div id="autocomplete"></div>
+
+  <!-- Mobile Extra Keys -->
+  <div id="extra-keys"></div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   Linodx Code Editor Engine
+   Self-contained, zero-dependency code editor
+   ═══════════════════════════════════════════════════════════ */
+(function() {
+'use strict';
+
+// ─── DOM References ─────────────────────────────────────
+const gutter = document.getElementById('gutter');
+const textarea = document.getElementById('textarea');
+const highlight = document.getElementById('highlight-layer');
+const activeLine = document.getElementById('active-line-bg');
+const findBar = document.getElementById('find-bar');
+const findInput = document.getElementById('find-input');
+const replaceInput = document.getElementById('replace-input');
+const findCount = document.getElementById('find-count');
+const replaceRow = document.getElementById('replace-row');
+const acPopup = document.getElementById('autocomplete');
+const extraKeys = document.getElementById('extra-keys');
+const codeWrapper = document.getElementById('code-wrapper');
+
+// ─── State ──────────────────────────────────────────────
+let config = {
+  fontSize: 14, tabSize: 4, insertSpaces: true,
+  wordWrap: false, lineNumbers: true, readOnly: false,
+  isDark: true, language: 'plaintext',
+};
+let undoStack = [];
+let redoStack = [];
+let lastContent = '';
+let undoTimer = null;
+const MAX_UNDO = 200;
+
+// Find state
+let findState = { query: '', useRegex: false, caseSensitive: false, matches: [], currentIdx: -1 };
+
+// Autocomplete state
+let acState = { visible: false, items: [], selectedIdx: 0, prefix: '' };
+
+// Debounce timers
+let contentTimer = null;
+let cursorTimer = null;
+let highlightTimer = null;
+
+// ─── Syntax Highlighting Definitions ────────────────────
+
+const LANGS = {};
+
+function defLang(id, aliases, rules) {
+  const obj = { id, rules };
+  LANGS[id] = obj;
+  (aliases || []).forEach(a => { LANGS[a] = obj; });
+}
+
+// Shared patterns
+const NUM = /\b(?:0[xXbBoO][\da-fA-F_]+|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?[fFdDlLuU]?)\b/;
+const STR_DQ = /"(?:[^"\\]|\\.)*"/;
+const STR_SQ = /'(?:[^'\\]|\\.)*'/;
+const STR_BT = /`(?:[^`\\]|\\.)*`/;
+const LINE_CMT = /\/\/.*/;
+const BLOCK_CMT = /\/\*[\s\S]*?(?:\*\/|$)/;
+const HASH_CMT = /#.*/;
+
+defLang('javascript', ['js','jsx','typescript','ts','tsx','mjs'], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'],
+  [/\b(?:async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|finally|for|from|function|get|if|import|in|instanceof|let|new|of|return|set|static|super|switch|this|throw|try|typeof|var|void|while|with|yield|as|implements|interface|package|private|protected|public|type|namespace|abstract|declare|module|readonly|keyof|infer|is|asserts|override)\b/, 'kw'],
+  [/\b(?:true|false|null|undefined|NaN|Infinity)\b/, 'const'],
+  [/\b(?:console|window|document|Math|JSON|Promise|Array|Object|String|Number|Boolean|Map|Set|Date|RegExp|Error|Symbol|globalThis|process|require|module|exports)\b/, 'builtin'],
+  [STR_BT, 'str'], [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [/\/(?![*\/])(?:\\.|\[(?:\\.|[^\]])*\]|[^\/\n])+\/[gimsuy]*/, 'regex'],
+  [NUM, 'num'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_$][\w$]*(?=\s*\()/, 'fn'],
+  [/@\w+/, 'dec'],
+]);
+
+defLang('python', ['py','pyw'], [
+  [/'''[\s\S]*?(?:'''|$)/, 'str'], [/"""[\s\S]*?(?:"""|$)/, 'str'],
+  [HASH_CMT, 'cmt'],
+  [/\b(?:and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield|match|case)\b/, 'kw'],
+  [/\b(?:True|False|None)\b/, 'const'],
+  [/\b(?:print|len|range|int|str|float|list|dict|set|tuple|type|isinstance|hasattr|getattr|setattr|open|super|property|staticmethod|classmethod|enumerate|zip|map|filter|sorted|reversed|input|abs|min|max|sum|all|any|next|iter)\b/, 'builtin'],
+  [/f"(?:[^"\\]|\\.)*"/, 'str'], [/f'(?:[^'\\]|\\.)*'/, 'str'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_]\w*(?=\s*\()/, 'fn'],
+  [/@\w+/, 'dec'],
+]);
+
+defLang('java', ['kotlin','kt','kts','groovy','gradle','dart','scala'], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'],
+  [/\b(?:abstract|assert|break|case|catch|class|const|continue|default|do|else|enum|extends|final|finally|for|goto|if|implements|import|instanceof|interface|native|new|package|private|protected|public|return|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|volatile|while|sealed|when|fun|val|var|object|companion|data|inline|internal|open|override|suspend|typealias|annotation|constructor|crossinline|delegate|dynamic|field|get|init|lateinit|noinline|operator|out|param|property|receiver|reified|set|setparam|tailrec|vararg|where|by|yield|record|permits|as|is|in)\b/, 'kw'],
+  [/\b(?:true|false|null|void)\b/, 'const'],
+  [/\b(?:System|String|Integer|Boolean|Double|Float|Long|Short|Byte|Char|List|Map|Set|Array|Object|Thread|Exception|Runnable|Comparable|Iterable|Collection|HashMap|ArrayList|LinkedList|Optional|Stream|println|print|require|check|error|TODO|run|apply|let|also|with|lazy|buildList|buildMap|listOf|mapOf|setOf|arrayOf|mutableListOf|mutableMapOf|emptyList|emptyMap|sequence)\b/, 'builtin'],
+  [/"""[\s\S]*?(?:"""|$)/, 'str'], [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_]\w*(?=\s*[(<])/, 'fn'],
+  [/@\w+/, 'dec'],
+]);
+
+defLang('html', ['htm','xml','svg'], [
+  [/<!--[\s\S]*?(?:-->|$)/, 'cmt'],
+  [/<!\w+[\s\S]*?>/, 'tag'],
+  [/<\/?\w[\w.-]*/, 'tag'], [/\/?>/, 'tag'],
+  [/\b[\w-]+(?==)/, 'attr'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [/&\w+;/, 'const'],
+]);
+
+defLang('css', ['scss','less','sass'], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'],
+  [/\b(?:@media|@import|@font-face|@keyframes|@charset|@supports|@layer|@property|@mixin|@include|@extend|@use|@forward|@if|@else|@for|@each|@while|@function|@return)\b/, 'kw'],
+  [/\b(?:inherit|initial|unset|revert|none|auto|normal|bold|italic|underline|solid|dashed|dotted|block|inline|flex|grid|absolute|relative|fixed|sticky|hidden|visible|transparent|center|left|right|top|bottom|important)\b/, 'const'],
+  [/#[\da-fA-F]{3,8}\b/, 'num'],
+  [/\b\d[\d.]*(?:px|em|rem|%|vw|vh|vmin|vmax|ch|ex|pt|pc|in|cm|mm|s|ms|deg|rad|turn|fr)\b/, 'num'],
+  [NUM, 'num'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [/[.#][\w-]+/, 'fn'], [/::?[\w-]+/, 'builtin'],
+  [/--[\w-]+/, 'param'], [/\$[\w-]+/, 'param'],
+]);
+
+defLang('json', ['jsonc','json5'], [
+  [LINE_CMT, 'cmt'], [BLOCK_CMT, 'cmt'],
+  [/"(?:[^"\\]|\\.)*"\s*(?=:)/, 'attr'],
+  [STR_DQ, 'str'],
+  [/\b(?:true|false|null)\b/, 'const'],
+  [NUM, 'num'],
+]);
+
+defLang('markdown', ['md'], [
+  [/^#{1,6}\s.*/m, 'kw'],
+  [/\*\*[^*]+\*\*/, 'kw'], [/__[^_]+__/, 'kw'],
+  [/\*[^*]+\*/, 'str'], [/_[^_]+_/, 'str'],
+  [/`[^`]+`/, 'fn'],
+  [/```[\s\S]*?```/, 'fn'],
+  [/^\s*[-*+]\s/m, 'const'],
+  [/^\s*\d+\.\s/m, 'const'],
+  [/\[([^\]]*)\]\([^)]*\)/, 'attr'],
+  [/!\[([^\]]*)\]\([^)]*\)/, 'builtin'],
+]);
+
+defLang('sql', [], [
+  [/--.*/, 'cmt'], [BLOCK_CMT, 'cmt'],
+  [/\b(?:SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|DROP|INDEX|VIEW|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|AND|OR|NOT|IN|BETWEEN|LIKE|IS|NULL|AS|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|UNION|ALL|DISTINCT|EXISTS|CASE|WHEN|THEN|ELSE|END|BEGIN|COMMIT|ROLLBACK|GRANT|REVOKE|PRIMARY|KEY|FOREIGN|REFERENCES|CONSTRAINT|DEFAULT|CHECK|UNIQUE|CASCADE|TRIGGER|PROCEDURE|FUNCTION|DECLARE|EXEC|IF|WHILE|RETURN)\b/i, 'kw'],
+  [/\b(?:INT|INTEGER|BIGINT|SMALLINT|TINYINT|FLOAT|DOUBLE|DECIMAL|NUMERIC|REAL|CHAR|VARCHAR|TEXT|BLOB|BOOLEAN|DATE|DATETIME|TIMESTAMP|TIME|YEAR|SERIAL|AUTO_INCREMENT|NOT\s+NULL)\b/i, 'type'],
+  [/\b(?:TRUE|FALSE|NULL)\b/i, 'const'],
+  [STR_SQ, 'str'], [STR_DQ, 'str'],
+  [NUM, 'num'],
+  [/\b(?:COUNT|SUM|AVG|MIN|MAX|UPPER|LOWER|LENGTH|TRIM|SUBSTRING|CONCAT|COALESCE|IFNULL|NOW|GETDATE)\b/i, 'fn'],
+]);
+
+defLang('shell', ['sh','bash','zsh'], [
+  [HASH_CMT, 'cmt'],
+  [/\b(?:if|then|else|elif|fi|for|while|do|done|case|esac|in|function|return|local|export|source|alias|unalias|set|unset|shift|break|continue|exit|trap|eval|exec|readonly|declare|typeset|select|until|coproc|time)\b/, 'kw'],
+  [/\b(?:echo|printf|read|cd|pwd|ls|cp|mv|rm|mkdir|rmdir|cat|grep|sed|awk|find|sort|uniq|wc|head|tail|cut|tr|tee|xargs|chmod|chown|kill|ps|bg|fg|jobs|wait|test|true|false)\b/, 'builtin'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [/\$\{[^}]*\}/, 'param'], [/\$\w+/, 'param'], [/\$\(/, 'param'],
+  [NUM, 'num'],
+]);
+
+defLang('c', ['cpp','cxx','cc','h','hpp','csharp','cs','objc','m'], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'],
+  [/#\s*(?:include|define|ifdef|ifndef|endif|if|else|elif|pragma|error|warning|undef|line)\b.*/, 'builtin'],
+  [/\b(?:auto|break|case|char|const|continue|default|do|double|else|enum|extern|float|for|goto|if|inline|int|long|register|restrict|return|short|signed|sizeof|static|struct|switch|typedef|union|unsigned|void|volatile|while|class|namespace|template|typename|using|virtual|public|private|protected|friend|operator|new|delete|this|throw|try|catch|dynamic_cast|static_cast|reinterpret_cast|const_cast|explicit|mutable|noexcept|nullptr|constexpr|decltype|override|final|abstract|async|await|event|delegate|string|bool|var|out|ref|params|yield|partial|sealed|internal|get|set|value|where|select|from|orderby|group|into|join|let|on|equals|ascending|descending|lock|fixed|checked|unchecked|unsafe|stackalloc|nameof|init|record|required|global)\b/, 'kw'],
+  [/\b(?:true|false|null|nullptr|NULL|TRUE|FALSE)\b/, 'const'],
+  [/\b(?:printf|scanf|malloc|free|calloc|realloc|sizeof|strlen|strcpy|strcat|strcmp|memcpy|memset|fopen|fclose|fprintf|fscanf|cout|cin|endl|cerr|clog|vector|string|map|set|list|queue|stack|pair|tuple|unique_ptr|shared_ptr|make_unique|make_shared|Console|String|Object|List|Dictionary|Task|Action|Func)\b/, 'builtin'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_]\w*(?=\s*[(<])/, 'fn'],
+]);
+
+defLang('go', [], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'],
+  [/\b(?:break|case|chan|const|continue|default|defer|else|fallthrough|for|func|go|goto|if|import|interface|map|package|range|return|select|struct|switch|type|var)\b/, 'kw'],
+  [/\b(?:true|false|nil|iota)\b/, 'const'],
+  [/\b(?:bool|byte|complex64|complex128|error|float32|float64|int|int8|int16|int32|int64|rune|string|uint|uint8|uint16|uint32|uint64|uintptr|any|comparable)\b/, 'type'],
+  [/\b(?:append|cap|close|complex|copy|delete|imag|len|make|new|panic|print|println|real|recover|fmt|log|os|io|bufio|strings|strconv|sync|context|http|json|errors|sort|math|time)\b/, 'builtin'],
+  [STR_BT, 'str'], [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_]\w*(?=\s*\()/, 'fn'],
+]);
+
+defLang('rust', ['rs'], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'],
+  [/\b(?:as|async|await|break|const|continue|crate|dyn|else|enum|extern|fn|for|if|impl|in|let|loop|match|mod|move|mut|pub|ref|return|self|Self|static|struct|super|trait|type|union|unsafe|use|where|while|yield|macro_rules)\b/, 'kw'],
+  [/\b(?:true|false)\b/, 'const'],
+  [/\b(?:i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64|bool|char|str|String|Vec|Box|Rc|Arc|Option|Result|Some|None|Ok|Err|HashMap|HashSet|BTreeMap|BTreeSet|Cell|RefCell|Mutex|RwLock|Pin|Future)\b/, 'type'],
+  [/\b(?:println|print|eprintln|eprint|format|vec|panic|todo|unimplemented|unreachable|assert|assert_eq|assert_ne|dbg|cfg|include|include_str|concat|env|file|line|column|stringify|module_path)\b/, 'builtin'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'], [/r#*"[\s\S]*?"#*/, 'str'],
+  [NUM, 'num'],
+  [/#\[[\w:]+[^\]]*\]/, 'dec'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_]\w*(?=\s*[!(<])/, 'fn'],
+]);
+
+defLang('yaml', ['yml'], [
+  [HASH_CMT, 'cmt'],
+  [/^[\w][\w\s.-]*(?=\s*:)/m, 'attr'],
+  [/\b(?:true|false|yes|no|null|~)\b/i, 'const'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/[|>][-+]?\s*$/, 'kw'],
+]);
+
+defLang('toml', ['ini','cfg','conf','properties'], [
+  [HASH_CMT, 'cmt'], [/;.*/, 'cmt'],
+  [/^\[[\w. "-]+\]/m, 'tag'],
+  [/^[\w.-]+(?=\s*=)/m, 'attr'],
+  [/\b(?:true|false)\b/, 'const'],
+  [STR_BT, 'str'], [/"""[\s\S]*?"""/, 'str'], [/'''[\s\S]*?'''/, 'str'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+]);
+
+defLang('dockerfile', ['docker'], [
+  [HASH_CMT, 'cmt'],
+  [/\b(?:FROM|RUN|CMD|LABEL|MAINTAINER|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL|AS)\b/i, 'kw'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\$\{[^}]*\}/, 'param'], [/\$\w+/, 'param'],
+]);
+
+defLang('php', [], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'], [HASH_CMT, 'cmt'],
+  [/\b(?:abstract|and|as|break|callable|case|catch|class|clone|const|continue|declare|default|do|else|elseif|enddeclare|endfor|endforeach|endif|endswitch|endwhile|extends|final|finally|fn|for|foreach|function|global|goto|if|implements|include|include_once|instanceof|insteadof|interface|match|namespace|new|or|private|protected|public|readonly|require|require_once|return|static|switch|throw|trait|try|use|var|while|xor|yield)\b/, 'kw'],
+  [/\b(?:true|false|null|TRUE|FALSE|NULL)\b/, 'const'],
+  [/\$\w+/, 'param'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\b(?:echo|print|die|exit|isset|unset|empty|array|list|each|count|strlen|strpos|substr|str_replace|explode|implode|in_array|array_push|array_pop|array_merge|sort|rsort|json_encode|json_decode|file_get_contents|file_put_contents|preg_match|preg_replace|sprintf|number_format|date|time|mktime)\b/, 'builtin'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_]\w*(?=\s*\()/, 'fn'],
+]);
+
+defLang('ruby', ['rb'], [
+  [HASH_CMT, 'cmt'], [/=begin[\s\S]*?=end/, 'cmt'],
+  [/\b(?:alias|and|begin|break|case|class|def|defined\?|do|else|elsif|end|ensure|for|if|in|module|next|nil|not|or|redo|rescue|retry|return|self|super|then|undef|unless|until|when|while|yield|require|require_relative|include|extend|attr_reader|attr_writer|attr_accessor|private|protected|public|raise|puts|print|p)\b/, 'kw'],
+  [/\b(?:true|false|nil|__FILE__|__LINE__|__dir__)\b/, 'const'],
+  [/:[a-zA-Z_]\w*/, 'str'],
+  [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/@\w+/, 'param'], [/\$\w+/, 'param'],
+  [/\b[a-zA-Z_]\w*[?!]?(?=\s*[({])/, 'fn'],
+]);
+
+defLang('lua', [], [
+  [/--\[\[[\s\S]*?\]\]/, 'cmt'], [/--.*/, 'cmt'],
+  [/\b(?:and|break|do|else|elseif|end|for|function|goto|if|in|local|not|or|repeat|return|then|until|while)\b/, 'kw'],
+  [/\b(?:true|false|nil)\b/, 'const'],
+  [/\b(?:print|type|tostring|tonumber|error|pcall|xpcall|require|assert|pairs|ipairs|next|select|unpack|table|string|math|io|os|coroutine|setmetatable|getmetatable|rawget|rawset|rawlen)\b/, 'builtin'],
+  [/\[\[[\s\S]*?\]\]/, 'str'], [STR_DQ, 'str'], [STR_SQ, 'str'],
+  [NUM, 'num'],
+  [/\b[a-zA-Z_]\w*(?=\s*[({])/, 'fn'],
+]);
+
+defLang('swift', [], [
+  [BLOCK_CMT, 'cmt'], [LINE_CMT, 'cmt'],
+  [/\b(?:associatedtype|break|case|catch|class|continue|default|defer|deinit|do|else|enum|extension|fallthrough|fileprivate|for|func|guard|if|import|in|init|inout|internal|is|let|mutating|nonmutating|open|operator|private|protocol|public|repeat|rethrows|return|self|Self|static|struct|subscript|super|switch|throw|throws|try|typealias|var|where|while|async|await|actor|some|any)\b/, 'kw'],
+  [/\b(?:true|false|nil)\b/, 'const'],
+  [/\b(?:Int|String|Double|Float|Bool|Array|Dictionary|Set|Optional|Character|Any|AnyObject|Void|Never|Error|Encodable|Decodable|Codable|Hashable|Equatable|Comparable|CustomStringConvertible|Sequence|Collection|IteratorProtocol)\b/, 'type'],
+  [/\b(?:print|debugPrint|dump|fatalError|precondition|assert|min|max|abs|zip|stride|map|filter|reduce|compactMap|flatMap|sorted|reversed|contains|first|last|count|isEmpty)\b/, 'builtin'],
+  [/"""[\s\S]*?"""/, 'str'], [STR_DQ, 'str'],
+  [NUM, 'num'],
+  [/@\w+/, 'dec'],
+  [/\b[A-Z][A-Za-z0-9_]*\b/, 'type'],
+  [/\b[a-zA-Z_]\w*(?=\s*[(<])/, 'fn'],
+]);
+
+// Fallback
+defLang('plaintext', ['text','log','txt'], []);
+
+// ─── Syntax Highlighter ─────────────────────────────────
+
+function escapeHtml(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function highlightCode(code, langId) {
+  const lang = LANGS[langId] || LANGS['plaintext'];
+  if (!lang.rules || lang.rules.length === 0) return escapeHtml(code);
+
+  // Build combined regex
+  const combined = lang.rules.map(([re, cls], i) => {
+    const src = re.source;
+    return '(' + src + ')';
+  }).join('|');
+  const flags = lang.rules.some(([re]) => re.flags.includes('i')) ? 'gmi' : 'gm';
+  const masterRe = new RegExp(combined, flags);
+
+  let result = '';
+  let lastIdx = 0;
+
+  let match;
+  while ((match = masterRe.exec(code)) !== null) {
+    // Prevent infinite loops on zero-length matches
+    if (match.index === masterRe.lastIndex) { masterRe.lastIndex++; continue; }
+    if (match.index < lastIdx) continue;
+
+    // Append unmatched text
+    if (match.index > lastIdx) {
+      result += escapeHtml(code.slice(lastIdx, match.index));
+    }
+
+    // Find which group matched
+    let cls = '';
+    for (let i = 0; i < lang.rules.length; i++) {
+      if (match[i + 1] !== undefined) { cls = lang.rules[i][1]; break; }
+    }
+    result += '<span class="tok-' + cls + '">' + escapeHtml(match[0]) + '</span>';
+    lastIdx = match.index + match[0].length;
+    masterRe.lastIndex = lastIdx;
+  }
+  if (lastIdx < code.length) result += escapeHtml(code.slice(lastIdx));
+  return result;
+}
+
+// ─── Line Numbers ───────────────────────────────────────
+
+let prevLineCount = 0;
+function updateGutter(lineCount, activeLn) {
+  if (!config.lineNumbers) { gutter.style.display = 'none'; return; }
+  gutter.style.display = '';
+  if (lineCount !== prevLineCount) {
+    let html = '';
+    for (let i = 1; i <= lineCount; i++) {
+      html += '<span class="ln' + (i === activeLn ? ' active' : '') + '">' + i + '</span>';
+    }
+    gutter.innerHTML = html;
+    prevLineCount = lineCount;
+  } else {
+    // Just update active line
+    const spans = gutter.children;
+    for (let i = 0; i < spans.length; i++) {
+      if (i + 1 === activeLn) spans[i].classList.add('active');
+      else spans[i].classList.remove('active');
+    }
+  }
+}
+
+// ─── Active Line Background ─────────────────────────────
+
+function updateActiveLine() {
+  const pos = textarea.selectionStart;
+  const text = textarea.value.substring(0, pos);
+  const lineNum = text.split('\n').length;
+  const lineH = config.fontSize * 1.6;
+  const top = (lineNum - 1) * lineH - textarea.scrollTop;
+  activeLine.style.top = top + 'px';
+  activeLine.style.height = lineH + 'px';
+  return lineNum;
+}
+
+// ─── Render ─────────────────────────────────────────────
+
+function render() {
+  const code = textarea.value;
+  const lineCount = code.split('\n').length;
+  const activeLn = updateActiveLine();
+
+  // Highlight with debounce for large files
+  if (code.length > 50000) {
+    clearTimeout(highlightTimer);
+    highlightTimer = setTimeout(() => {
+      highlight.innerHTML = highlightCode(code, config.language) + '\n';
+    }, 150);
+  } else {
+    highlight.innerHTML = highlightCode(code, config.language) + '\n';
+  }
+
+  updateGutter(lineCount, activeLn);
+}
+
+// ─── Scroll Sync ────────────────────────────────────────
+
+function syncScroll() {
+  highlight.scrollTop = textarea.scrollTop;
+  highlight.scrollLeft = textarea.scrollLeft;
+  gutter.scrollTop = textarea.scrollTop;
+  updateActiveLine();
+}
+
+// ─── Undo/Redo System ───────────────────────────────────
+
+function pushUndo() {
+  const content = textarea.value;
+  const sel = { start: textarea.selectionStart, end: textarea.selectionEnd };
+  if (undoStack.length > 0 && undoStack[undoStack.length - 1].content === content) return;
+  undoStack.push({ content, sel });
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+  redoStack = [];
+}
+
+function scheduleUndo() {
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(pushUndo, 400);
+}
+
+function performUndo() {
+  if (undoStack.length <= 1) return;
+  const current = { content: textarea.value, sel: { start: textarea.selectionStart, end: textarea.selectionEnd } };
+  if (undoStack.length > 0 && undoStack[undoStack.length - 1].content === current.content) {
+    undoStack.pop();
+  }
+  redoStack.push(current);
+  if (undoStack.length > 0) {
+    const prev = undoStack[undoStack.length - 1];
+    textarea.value = prev.content;
+    textarea.setSelectionRange(prev.sel.start, prev.sel.end);
+    render();
+    notifyContentChange();
+  }
+}
+
+function performRedo() {
+  if (redoStack.length === 0) return;
+  pushUndo();
+  const next = redoStack.pop();
+  textarea.value = next.content;
+  textarea.setSelectionRange(next.sel.start, next.sel.end);
+  render();
+  notifyContentChange();
+}
+
+// ─── Bridge Notifications ───────────────────────────────
+
+function notifyContentChange() {
+  clearTimeout(contentTimer);
+  contentTimer = setTimeout(() => {
+    try { if (window.AndroidBridge) window.AndroidBridge.onContentChange(textarea.value); } catch(e) {}
+  }, 300);
+}
+
+function notifyCursorChange() {
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => {
+    try {
+      const pos = textarea.selectionStart;
+      const lines = textarea.value.substring(0, pos).split('\n');
+      const line = lines.length;
+      const col = lines[lines.length - 1].length + 1;
+      if (window.AndroidBridge) window.AndroidBridge.onCursorChange(line, col);
+    } catch(e) {}
+  }, 100);
+}
+
+// ─── Auto-Close Brackets & Quotes ───────────────────────
+
+const PAIRS = { '{': '}', '[': ']', '(': ')', '"': '"', "'": "'", '`': '`' };
+const CLOSE_CHARS = new Set(['}', ']', ')', '"', "'", '`']);
+
+function handleAutoClose(e) {
+  if (config.readOnly) return;
+  const key = e.key;
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const val = textarea.value;
+
+  // Auto-close pair
+  if (PAIRS[key]) {
+    const close = PAIRS[key];
+    // For quotes, don't auto-close if next char is alphanumeric
+    if (key === '"' || key === "'" || key === '`') {
+      const after = val[end] || '';
+      const before = val[start - 1] || '';
+      if (/\w/.test(before)) return; // Inside a word
+      if (val[start] === key) { // Skip over existing closing quote
+        e.preventDefault();
+        textarea.setSelectionRange(start + 1, start + 1);
+        return;
+      }
+    }
+    if (start !== end) {
+      // Wrap selection
+      e.preventDefault();
+      const selected = val.substring(start, end);
+      const replacement = key + selected + close;
+      textarea.setRangeText(replacement, start, end, 'end');
+      textarea.setSelectionRange(start + 1, start + 1 + selected.length);
+    } else {
+      e.preventDefault();
+      textarea.setRangeText(key + close, start, end, 'end');
+      textarea.setSelectionRange(start + 1, start + 1);
+    }
+    scheduleUndo();
+    render();
+    notifyContentChange();
+    return;
+  }
+
+  // Skip over closing char
+  if (CLOSE_CHARS.has(key) && val[start] === key) {
+    e.preventDefault();
+    textarea.setSelectionRange(start + 1, start + 1);
+    return;
+  }
+}
+
+// ─── Tab Key Handling ───────────────────────────────────
+
+function handleTab(e) {
+  if (config.readOnly) return;
+  if (acState.visible) { acceptAutocomplete(); e.preventDefault(); return; }
+
+  e.preventDefault();
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const val = textarea.value;
+
+  if (start === end) {
+    // Single cursor — insert tab
+    const tab = config.insertSpaces ? ' '.repeat(config.tabSize) : '\t';
+    textarea.setRangeText(tab, start, end, 'end');
+  } else {
+    // Selection — indent/outdent lines
+    const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+    const lineEnd = val.indexOf('\n', end);
+    const endIdx = lineEnd === -1 ? val.length : lineEnd;
+    const selectedText = val.substring(lineStart, endIdx);
+    const tab = config.insertSpaces ? ' '.repeat(config.tabSize) : '\t';
+
+    if (e.shiftKey) {
+      // Outdent
+      const outdented = selectedText.split('\n').map(line => {
+        if (line.startsWith(tab)) return line.slice(tab.length);
+        if (line.startsWith('\t')) return line.slice(1);
+        // Remove up to tabSize spaces
+        let i = 0;
+        while (i < config.tabSize && line[i] === ' ') i++;
+        return line.slice(i);
+      }).join('\n');
+      textarea.setRangeText(outdented, lineStart, endIdx, 'select');
+    } else {
+      // Indent
+      const indented = selectedText.split('\n').map(l => tab + l).join('\n');
+      textarea.setRangeText(indented, lineStart, endIdx, 'select');
+    }
+  }
+  scheduleUndo();
+  render();
+  notifyContentChange();
+}
+
+// ─── Enter Key — Auto Indentation ───────────────────────
+
+function handleEnter(e) {
+  if (config.readOnly) return;
+  if (acState.visible) { acceptAutocomplete(); e.preventDefault(); return; }
+
+  e.preventDefault();
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const val = textarea.value;
+
+  // Get current line
+  const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+  const currentLine = val.substring(lineStart, start);
+
+  // Calculate indentation
+  const indentMatch = currentLine.match(/^(\s*)/);
+  let indent = indentMatch ? indentMatch[1] : '';
+
+  // Extra indent after { [ ( :
+  const trimmed = currentLine.trimEnd();
+  const lastChar = trimmed[trimmed.length - 1];
+  const indentChars = new Set(['{', '[', '(', ':']);
+  const tab = config.insertSpaces ? ' '.repeat(config.tabSize) : '\t';
+
+  let insertText = '\n' + indent;
+  if (lastChar && indentChars.has(lastChar)) {
+    insertText = '\n' + indent + tab;
+    // If cursor is between brackets, add extra newline
+    const charAfter = val[end];
+    const closers = { '{': '}', '[': ']', '(': ')' };
+    if (closers[lastChar] && charAfter === closers[lastChar]) {
+      insertText = '\n' + indent + tab + '\n' + indent;
+      textarea.setRangeText(insertText, start, end, 'end');
+      // Position cursor on middle line
+      const pos = start + 1 + indent.length + tab.length;
+      textarea.setSelectionRange(pos, pos);
+      scheduleUndo();
+      render();
+      notifyContentChange();
+      return;
+    }
+  }
+
+  textarea.setRangeText(insertText, start, end, 'end');
+  scheduleUndo();
+  render();
+  notifyContentChange();
+}
+
+// ─── Backspace — Smart Dedent ───────────────────────────
+
+function handleBackspace(e) {
+  if (config.readOnly) return;
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  if (start !== end) return; // Let default handle selection delete
+
+  const val = textarea.value;
+  const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+  const beforeCursor = val.substring(lineStart, start);
+
+  // Smart dedent: if cursor is at indentation, remove tab-width spaces
+  if (beforeCursor.length > 0 && /^\s+$/.test(beforeCursor)) {
+    const spaces = beforeCursor.length;
+    const removeCount = spaces % config.tabSize === 0 ? config.tabSize : spaces % config.tabSize;
+    e.preventDefault();
+    textarea.setRangeText('', start - removeCount, start, 'end');
+    scheduleUndo();
+    render();
+    notifyContentChange();
+    return;
+  }
+
+  // Auto-remove pair
+  const charBefore = val[start - 1];
+  const charAfter = val[start];
+  if (PAIRS[charBefore] && charAfter === PAIRS[charBefore]) {
+    e.preventDefault();
+    textarea.setRangeText('', start - 1, start + 1, 'end');
+    scheduleUndo();
+    render();
+    notifyContentChange();
+  }
+}
+
+// ─── Find / Replace ─────────────────────────────────────
+
+function openFind(showReplace) {
+  findBar.classList.add('show');
+  replaceRow.style.display = showReplace ? 'flex' : 'none';
+  findInput.focus();
+  const sel = textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+  if (sel && sel.indexOf('\n') === -1) findInput.value = sel;
+  doFind();
+}
+
+function closeFind() {
+  findBar.classList.remove('show');
+  findState.matches = [];
+  findState.currentIdx = -1;
+  findCount.textContent = '';
+  render(); // Clear search highlights
+  textarea.focus();
+}
+
+function doFind() {
+  const query = findInput.value;
+  findState.query = query;
+  findState.matches = [];
+  findState.currentIdx = -1;
+  if (!query) { findCount.textContent = ''; render(); return; }
+
+  const val = textarea.value;
+  let re;
+  try {
+    const pattern = findState.useRegex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const flags = 'g' + (findState.caseSensitive ? '' : 'i');
+    re = new RegExp(pattern, flags);
+  } catch(e) { findCount.textContent = 'Invalid regex'; return; }
+
+  let m;
+  while ((m = re.exec(val)) !== null) {
+    if (m[0].length === 0) { re.lastIndex++; continue; }
+    findState.matches.push({ start: m.index, end: m.index + m[0].length });
+    if (findState.matches.length > 10000) break;
+  }
+  findCount.textContent = findState.matches.length + ' found';
+  if (findState.matches.length > 0) findState.currentIdx = 0;
+  render();
+  scrollToMatch();
+}
+
+function findNext() {
+  if (findState.matches.length === 0) return;
+  findState.currentIdx = (findState.currentIdx + 1) % findState.matches.length;
+  scrollToMatch();
+  render();
+}
+
+function findPrev() {
+  if (findState.matches.length === 0) return;
+  findState.currentIdx = (findState.currentIdx - 1 + findState.matches.length) % findState.matches.length;
+  scrollToMatch();
+  render();
+}
+
+function scrollToMatch() {
+  if (findState.currentIdx < 0 || findState.currentIdx >= findState.matches.length) return;
+  const match = findState.matches[findState.currentIdx];
+  textarea.setSelectionRange(match.start, match.end);
+  textarea.blur(); textarea.focus(); // Ensure scroll into view
+  findCount.textContent = (findState.currentIdx + 1) + '/' + findState.matches.length;
+}
+
+function replaceOne() {
+  if (findState.currentIdx < 0) return;
+  const match = findState.matches[findState.currentIdx];
+  pushUndo();
+  textarea.setRangeText(replaceInput.value, match.start, match.end, 'end');
+  scheduleUndo();
+  render();
+  notifyContentChange();
+  doFind();
+}
+
+function replaceAll() {
+  if (findState.matches.length === 0) return;
+  pushUndo();
+  const val = textarea.value;
+  let re;
+  try {
+    const pattern = findState.useRegex ? findState.query : findState.query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const flags = 'g' + (findState.caseSensitive ? '' : 'i');
+    re = new RegExp(pattern, flags);
+  } catch(e) { return; }
+  textarea.value = val.replace(re, replaceInput.value);
+  scheduleUndo();
+  render();
+  notifyContentChange();
+  doFind();
+}
+
+// Find bar event listeners
+findInput.addEventListener('input', doFind);
+findInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.shiftKey ? findPrev() : findNext(); e.preventDefault(); }
+  if (e.key === 'Escape') closeFind();
+});
+replaceInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFind(); });
+document.getElementById('find-next').addEventListener('click', findNext);
+document.getElementById('find-prev').addEventListener('click', findPrev);
+document.getElementById('find-close').addEventListener('click', closeFind);
+document.getElementById('find-regex').addEventListener('click', function() {
+  findState.useRegex = !findState.useRegex;
+  this.classList.toggle('active', findState.useRegex);
+  doFind();
+});
+document.getElementById('find-case').addEventListener('click', function() {
+  findState.caseSensitive = !findState.caseSensitive;
+  this.classList.toggle('active', findState.caseSensitive);
+  doFind();
+});
+document.getElementById('replace-one').addEventListener('click', replaceOne);
+document.getElementById('replace-all').addEventListener('click', replaceAll);
+
+// ─── Simple Autocomplete ────────────────────────────────
+
+function getWordAtCursor() {
+  const pos = textarea.selectionStart;
+  const val = textarea.value;
+  let start = pos;
+  while (start > 0 && /[\w$.]/.test(val[start - 1])) start--;
+  return { word: val.substring(start, pos), start, end: pos };
+}
+
+function getCompletions(prefix) {
+  if (prefix.length < 2) return [];
+  const val = textarea.value;
+  // Extract all identifiers from the document
+  const identifiers = new Set();
+  const re = /\b[a-zA-Z_$][\w$]*\b/g;
+  let m;
+  while ((m = re.exec(val)) !== null) {
+    if (m[0].length >= 2 && m[0] !== prefix) identifiers.add(m[0]);
+  }
+
+  // Add language keywords
+  const lang = LANGS[config.language];
+  if (lang && lang.rules) {
+    lang.rules.forEach(([re, cls]) => {
+      if (cls === 'kw' || cls === 'builtin' || cls === 'type') {
+        const src = re.source;
+        const kwMatch = src.match(/\\b\(\?:([\w|]+)\)\\b/);
+        if (kwMatch) {
+          kwMatch[1].split('|').forEach(kw => {
+            if (kw.length >= 2) identifiers.add(kw);
+          });
+        }
+      }
+    });
+  }
+
+  const lower = prefix.toLowerCase();
+  return Array.from(identifiers)
+    .filter(id => id.toLowerCase().startsWith(lower) && id !== prefix)
+    .sort((a, b) => a.length - b.length)
+    .slice(0, 20)
+    .map(id => ({ label: id, kind: getCompletionKind(id) }));
+}
+
+function getCompletionKind(id) {
+  if (/^[A-Z][A-Z_]+$/.test(id)) return 'C'; // Constant
+  if (/^[A-Z]/.test(id)) return 'T'; // Type
+  return 'W'; // Word
+}
+
+function showAutocomplete() {
+  const { word, start } = getWordAtCursor();
+  const items = getCompletions(word);
+  if (items.length === 0) { hideAutocomplete(); return; }
+
+  acState.items = items;
+  acState.selectedIdx = 0;
+  acState.prefix = word;
+  acState.visible = true;
+
+  let html = '';
+  items.forEach((item, i) => {
+    html += '<div class="ac-item' + (i === 0 ? ' selected' : '') + '" data-idx="' + i + '">'
+      + '<span class="ac-icon">' + item.kind + '</span>'
+      + '<span class="ac-label">' + escapeHtml(item.label) + '</span>'
+      + '</div>';
+  });
+  acPopup.innerHTML = html;
+  acPopup.classList.add('show');
+
+  // Position popup
+  positionAutocomplete();
+
+  // Click handler
+  acPopup.querySelectorAll('.ac-item').forEach(el => {
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      acState.selectedIdx = parseInt(el.dataset.idx);
+      acceptAutocomplete();
+    });
+  });
+}
+
+function positionAutocomplete() {
+  const pos = textarea.selectionStart;
+  const text = textarea.value.substring(0, pos);
+  const lines = text.split('\n');
+  const line = lines.length;
+  const col = lines[lines.length - 1].length;
+
+  const lineH = config.fontSize * 1.6;
+  const charW = config.fontSize * 0.6;
+  const gutterW = config.lineNumbers ? gutter.offsetWidth : 0;
+  const top = line * lineH - textarea.scrollTop + codeWrapper.offsetTop;
+  const left = col * charW - textarea.scrollLeft + gutterW + 12;
+
+  const maxTop = window.innerHeight - 220;
+  acPopup.style.top = Math.min(top, maxTop) + 'px';
+  acPopup.style.left = Math.max(12, Math.min(left, window.innerWidth - 220)) + 'px';
+}
+
+function hideAutocomplete() {
+  acState.visible = false;
+  acPopup.classList.remove('show');
+}
+
+function acceptAutocomplete() {
+  if (!acState.visible || acState.items.length === 0) return;
+  const item = acState.items[acState.selectedIdx];
+  const { start, end } = getWordAtCursor();
+  textarea.setRangeText(item.label, start, end, 'end');
+  hideAutocomplete();
+  scheduleUndo();
+  render();
+  notifyContentChange();
+}
+
+function navigateAutocomplete(delta) {
+  if (!acState.visible) return;
+  acState.selectedIdx = (acState.selectedIdx + delta + acState.items.length) % acState.items.length;
+  const items = acPopup.querySelectorAll('.ac-item');
+  items.forEach((el, i) => el.classList.toggle('selected', i === acState.selectedIdx));
+  items[acState.selectedIdx]?.scrollIntoView({ block: 'nearest' });
+}
+
+// ─── Mobile Extra Keys Toolbar ──────────────────────────
+
+function setupExtraKeys() {
+  const keys = [
+    { label: 'Tab', insert: null, action: () => handleTab({ preventDefault(){}, shiftKey: false }) },
+    '|',
+    { label: '{', insert: '{' }, { label: '}', insert: '}' },
+    { label: '(', insert: '(' }, { label: ')', insert: ')' },
+    { label: '[', insert: '[' }, { label: ']', insert: ']' },
+    '|',
+    { label: ';', insert: ';' }, { label: ':', insert: ':' },
+    { label: '=', insert: '=' }, { label: '.', insert: '.' },
+    { label: ',', insert: ',' },
+    '|',
+    { label: '"', insert: '"' }, { label: "'", insert: "'" },
+    { label: '`', insert: '`' },
+    '|',
+    { label: '<', insert: '<' }, { label: '>', insert: '>' },
+    { label: '/', insert: '/' }, { label: '\\', insert: '\\' },
+    { label: '|', insert: '|' }, { label: '&', insert: '&' },
+    '|',
+    { label: '!', insert: '!' }, { label: '?', insert: '?' },
+    { label: '#', insert: '#' }, { label: '$', insert: '$' },
+    { label: '@', insert: '@' }, { label: '_', insert: '_' },
+    { label: '-', insert: '-' }, { label: '+', insert: '+' },
+    { label: '*', insert: '*' }, { label: '%', insert: '%' },
+    '|',
+    { label: '&#8592;', insert: null, action: () => { const p = textarea.selectionStart; textarea.setSelectionRange(Math.max(0,p-1), Math.max(0,p-1)); notifyCursorChange(); } },
+    { label: '&#8594;', insert: null, action: () => { const p = textarea.selectionStart; textarea.setSelectionRange(p+1, p+1); notifyCursorChange(); } },
+    { label: '&#8593;', insert: null, action: () => moveCursorVertical(-1) },
+    { label: '&#8595;', insert: null, action: () => moveCursorVertical(1) },
+  ];
+
+  let html = '';
+  keys.forEach(k => {
+    if (k === '|') { html += '<div class="ek-sep"></div>'; return; }
+    html += '<button class="ek-btn" data-insert="' + (k.insert || '') + '">' + k.label + '</button>';
+  });
+  extraKeys.innerHTML = html;
+
+  let keyIdx = 0;
+  extraKeys.querySelectorAll('.ek-btn').forEach(btn => {
+    // Find corresponding key def (skip separators)
+    while (keyIdx < keys.length && keys[keyIdx] === '|') keyIdx++;
+    const keyDef = keys[keyIdx++];
+    btn.addEventListener('mousedown', (e) => {
+      e.preventDefault(); // Don't steal focus
+    });
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (keyDef.action) { keyDef.action(); return; }
+      if (keyDef.insert) {
+        const pos = textarea.selectionStart;
+        textarea.setRangeText(keyDef.insert, pos, textarea.selectionEnd, 'end');
+        scheduleUndo();
+        render();
+        notifyContentChange();
+      }
+      textarea.focus();
+    });
+  });
+}
+
+function moveCursorVertical(dir) {
+  const pos = textarea.selectionStart;
+  const val = textarea.value;
+  const lines = val.split('\n');
+  let lineIdx = 0, colIdx = 0, acc = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (acc + lines[i].length >= pos) { lineIdx = i; colIdx = pos - acc; break; }
+    acc += lines[i].length + 1;
+    lineIdx = i;
+    colIdx = 0;
+  }
+  const targetLine = lineIdx + dir;
+  if (targetLine < 0 || targetLine >= lines.length) return;
+
+  let newPos = 0;
+  for (let i = 0; i < targetLine; i++) newPos += lines[i].length + 1;
+  newPos += Math.min(colIdx, lines[targetLine].length);
+  textarea.setSelectionRange(newPos, newPos);
+  notifyCursorChange();
+  updateActiveLine();
+}
+
+// Show extra keys on mobile
+function detectMobile() {
+  const isMobile = /Android|webOS|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth < 768;
+  extraKeys.classList.toggle('show', isMobile);
+}
+
+// ─── Keyboard Shortcuts ─────────────────────────────────
+
+textarea.addEventListener('keydown', (e) => {
+  // Autocomplete navigation
+  if (acState.visible) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); navigateAutocomplete(1); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); navigateAutocomplete(-1); return; }
+    if (e.key === 'Escape') { e.preventDefault(); hideAutocomplete(); return; }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); acceptAutocomplete(); return; }
+  }
+
+  if (e.key === 'Tab') { handleTab(e); return; }
+  if (e.key === 'Enter') { handleEnter(e); return; }
+  if (e.key === 'Backspace') { handleBackspace(e); return; }
+  if (PAIRS[e.key] || CLOSE_CHARS.has(e.key)) { handleAutoClose(e); return; }
+
+  // Ctrl/Cmd shortcuts
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && e.key === 'z' && !e.shiftKey) { e.preventDefault(); performUndo(); return; }
+  if (ctrl && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); performRedo(); return; }
+  if (ctrl && e.key === 'f') { e.preventDefault(); openFind(false); return; }
+  if (ctrl && e.key === 'h') { e.preventDefault(); openFind(true); return; }
+  if (ctrl && e.key === 'd') {
+    // Select word at cursor / add next occurrence
+    e.preventDefault();
+    const { word, start, end } = getWordAtCursor();
+    if (word) textarea.setSelectionRange(start, end);
+    return;
+  }
+  if (ctrl && e.key === '/') {
+    // Toggle line comment
+    e.preventDefault();
+    toggleLineComment();
+    return;
+  }
+  if (ctrl && e.key === 'l') {
+    // Select line
+    e.preventDefault();
+    const pos = textarea.selectionStart;
+    const val = textarea.value;
+    const ls = val.lastIndexOf('\n', pos - 1) + 1;
+    let le = val.indexOf('\n', pos);
+    if (le === -1) le = val.length;
+    textarea.setSelectionRange(ls, le + 1);
+    return;
+  }
+
+  if (e.key === 'Escape') {
+    if (findBar.classList.contains('show')) closeFind();
+    hideAutocomplete();
+  }
+});
+
+// ─── Toggle Line Comment ────────────────────────────────
+
+function toggleLineComment() {
+  if (config.readOnly) return;
+  const val = textarea.value;
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+  let lineEnd = val.indexOf('\n', end);
+  if (lineEnd === -1) lineEnd = val.length;
+
+  const selectedText = val.substring(lineStart, lineEnd);
+  const lines = selectedText.split('\n');
+
+  // Determine comment style
+  const commentPrefixes = { javascript: '//', typescript: '//', java: '//', kotlin: '//', python: '#',
+    c: '//', cpp: '//', csharp: '//', go: '//', rust: '//', swift: '//', dart: '//',
+    php: '//', ruby: '#', lua: '--', shell: '#', bash: '#', yaml: '#', toml: '#',
+    css: '//', scss: '//', less: '//', sql: '--', dockerfile: '#' };
+  const prefix = commentPrefixes[config.language] || '//';
+
+  const allCommented = lines.every(l => l.trimStart().startsWith(prefix));
+
+  pushUndo();
+  let result;
+  if (allCommented) {
+    result = lines.map(l => {
+      const idx = l.indexOf(prefix);
+      return l.substring(0, idx) + l.substring(idx + prefix.length + (l[idx + prefix.length] === ' ' ? 1 : 0));
+    }).join('\n');
+  } else {
+    result = lines.map(l => prefix + ' ' + l).join('\n');
+  }
+
+  textarea.setRangeText(result, lineStart, lineEnd, 'select');
+  scheduleUndo();
+  render();
+  notifyContentChange();
+}
+
+// ─── Event Listeners ────────────────────────────────────
+
+textarea.addEventListener('input', () => {
+  scheduleUndo();
+  render();
+  notifyContentChange();
+
+  // Trigger autocomplete
+  const { word } = getWordAtCursor();
+  if (word.length >= 2) {
+    showAutocomplete();
+  } else {
+    hideAutocomplete();
+  }
+});
+
+textarea.addEventListener('scroll', syncScroll);
+
+textarea.addEventListener('click', () => {
+  hideAutocomplete();
+  updateActiveLine();
+  notifyCursorChange();
+  render();
+});
+
+textarea.addEventListener('keyup', (e) => {
+  if (!['Shift','Control','Alt','Meta'].includes(e.key)) {
+    updateActiveLine();
+    notifyCursorChange();
+  }
+});
+
+textarea.addEventListener('focus', () => {
+  detectMobile();
+});
+
+textarea.addEventListener('blur', () => {
+  setTimeout(hideAutocomplete, 200);
+});
+
+// ─── Initialize ─────────────────────────────────────────
+
+function init() {
+  applyFontSize(config.fontSize);
+  applyTabSize(config.tabSize);
+  setupExtraKeys();
+  detectMobile();
+  pushUndo(); // Initial state
+  render();
+
+  try { if (window.AndroidBridge) window.AndroidBridge.onEditorReady(); } catch(e) {}
+}
+
+function applyFontSize(size) {
+  config.fontSize = size;
+  textarea.style.fontSize = size + 'px';
+  highlight.style.fontSize = size + 'px';
+  gutter.style.fontSize = size + 'px';
+  const lh = size * 1.6;
+  textarea.style.lineHeight = lh + 'px';
+  highlight.style.lineHeight = lh + 'px';
+  gutter.style.lineHeight = lh + 'px';
+  activeLine.style.height = lh + 'px';
+  // Update gutter element line heights
+  document.querySelectorAll('#gutter .ln').forEach(el => el.style.height = lh + 'px');
+}
+
+function applyTabSize(size) {
+  config.tabSize = size;
+  textarea.style.tabSize = size;
+  highlight.style.tabSize = size;
+}
+
+// ─── Public API (called by Kotlin via evaluateJavascript) ─
+
+window.editorSetContent = function(content, lang) {
+  textarea.value = content;
+  if (lang) config.language = lang;
+  undoStack = []; redoStack = [];
+  pushUndo();
+  prevLineCount = 0;
+  render();
+};
+
+window.editorGetContent = function() {
+  return textarea.value;
+};
+
+window.editorSetLanguage = function(lang) {
+  config.language = lang;
+  prevLineCount = 0;
+  render();
+};
+
+window.editorSetTheme = function(isDark) {
+  config.isDark = isDark;
+  document.body.className = isDark ? 'dark' : 'light';
+};
+
+window.editorSetFontSize = function(size) {
+  applyFontSize(size);
+  prevLineCount = 0;
+  render();
+};
+
+window.editorSetTabSize = function(size) {
+  applyTabSize(size);
+  render();
+};
+
+window.editorSetWordWrap = function(enabled) {
+  config.wordWrap = enabled;
+  textarea.classList.toggle('wrap', enabled);
+  highlight.classList.toggle('wrap', enabled);
+};
+
+window.editorSetLineNumbers = function(enabled) {
+  config.lineNumbers = enabled;
+  gutter.style.display = enabled ? '' : 'none';
+  prevLineCount = 0;
+  render();
+};
+
+window.editorSetReadOnly = function(readOnly) {
+  config.readOnly = readOnly;
+  textarea.readOnly = readOnly;
+};
+
+window.editorGoToLine = function(line) {
+  const val = textarea.value;
+  const lines = val.split('\n');
+  const targetLine = Math.max(1, Math.min(line, lines.length));
+  let pos = 0;
+  for (let i = 0; i < targetLine - 1; i++) pos += lines[i].length + 1;
+  textarea.setSelectionRange(pos, pos);
+  textarea.focus();
+  // Approximate scroll
+  const lineH = config.fontSize * 1.6;
+  textarea.scrollTop = (targetLine - 5) * lineH;
+  syncScroll();
+  updateActiveLine();
+  notifyCursorChange();
+  render();
+};
+
+window.editorFind = function(query) {
+  openFind(false);
+  if (query) { findInput.value = query; doFind(); }
+};
+
+window.editorReplace = function(query, replacement) {
+  openFind(true);
+  if (query) { findInput.value = query; doFind(); }
+  if (replacement) replaceInput.value = replacement;
+};
+
+window.editorUndo = function() { performUndo(); };
+window.editorRedo = function() { performRedo(); };
+
+window.editorInsertText = function(text) {
+  if (config.readOnly) return;
+  const pos = textarea.selectionStart;
+  textarea.setRangeText(text, pos, textarea.selectionEnd, 'end');
+  scheduleUndo();
+  render();
+  notifyContentChange();
+};
+
+window.editorFocus = function() { textarea.focus(); };
+
+window.editorGetCursorPosition = function() {
+  const pos = textarea.selectionStart;
+  const lines = textarea.value.substring(0, pos).split('\n');
+  return { line: lines.length, column: lines[lines.length - 1].length + 1 };
+};
+
+window.editorGetSelectionText = function() {
+  return textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+};
+
+window.editorSetSelection = function(start, end) {
+  textarea.setSelectionRange(start, end);
+  textarea.focus();
+};
+
+// ─── Boot ───────────────────────────────────────────────
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+
+})();
+</script>
+</body>
+</html>

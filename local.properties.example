@@ -1,0 +1,12 @@
+# 复制本文件为 local.properties 后填写（local.properties 已被 .gitignore 排除，不会上传）
+# sdk.dir 由 Android Studio 自动生成；下面的 API Key 选填——
+# 你也可以不在这里填，直接在 App 内「设置 → 模型/密钥」里填，更方便、更安全。
+
+sdk.dir=C\:\\Users\\YOU\\AppData\\Local\\Android\\Sdk
+
+# 各家 OpenAI 兼容通道的 API Key（选填，留空即可在 App 内填）
+gemini.api.key=
+yunwu.api.key=
+deepseek.api.key=
+minimax.api.key=
+zhipu.api.key=

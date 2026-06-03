@@ -1,0 +1,27 @@
+/* Linodx Editor — Styles are now embedded in index.html for self-containment */
+/* This file is kept for backward compatibility but all styles are in index.html */
+
+/* 触摸优化 */
+@media (pointer: coarse) {
+  .cm-content {
+    padding: 4px 0;
+  }
+  .cm-line {
+    padding: 0 8px;
+  }
+  .cm-cursor {
+    border-left-width: 2px !important;
+  }
+}
+
+/* 加载提示 */
+#loading-indicator {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 14px;
+  opacity: 0.6;
+}
+body.dark #loading-indicator { color: #ccc; }
+body.light #loading-indicator { color: #333; }

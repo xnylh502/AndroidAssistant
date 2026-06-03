@@ -1,0 +1,40 @@
+# ===== 密钥 / 本地配置（绝不入库！）=====
+# local.properties 含 sdk.dir + 各家 API Key，严禁提交
+local.properties
+*.local
+.env
+# 任何可能含 key 的临时脚本
+test_*.ps1
+test_*.sh
+
+# ===== 备份 / 日志 / 临时（开源前清掉）=====
+*.bak
+*.pre_*
+*.tmp
+*.log
+compile_log*.txt
+build.log
+
+# ===== Android / Gradle 构建产物 =====
+.gradle/
+build/
+app/build/
+editor/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+
+# ===== IDE / 系统 =====
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ===== Kotlin / Java =====
+*.class
+.kotlin/

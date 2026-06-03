@@ -1,0 +1,1567 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Linodx 代码编辑器</title>
+<style>
+/* ═══════════════════════════════════════════════════════════
+   Linodx Code Editor — Full VS Code Mobile Clone
+   Complete standalone, zero CDN, mobile-first
+   ═══════════════════════════════════════════════════════════ */
+:root {
+  --titlebar-bg:#323233;--titlebar-fg:#ccc;
+  --actbar-bg:#333;--actbar-fg:#fff;--actbar-dim:#858585;--actbar-badge:#007acc;
+  --side-bg:#252526;--side-fg:#ccc;--side-hdr:#bbb;--side-hover:#2a2d2e;--side-sel:#37373d;--side-indent:#585858;
+  --tab-bg:#2d2d2d;--tab-act-bg:#1e1e1e;--tab-act-fg:#fff;--tab-dim-fg:#969696;--tab-border:#252526;
+  --ed-bg:#1e1e1e;--ed-fg:#d4d4d4;--gutter-bg:#1e1e1e;--gutter-fg:#858585;--gutter-act:#c6c6c6;
+  --line-hl:#2a2d2e;--sel:#264f78;--cursor:#aeafad;--border:#3c3c3c;--scroll:#424242;
+  --sb-bg:#007acc;--sb-fg:#fff;
+  --bar-bg:#252526;--bar-btn:#3c3c3c;--bar-fg:#ccc;
+  --find-bg:#252526;--find-input:#3c3c3c;
+  --match-bg:rgba(234,179,8,.3);--match-bd:#e8b308;
+  --bread-bg:#1e1e1e;--bread-fg:#a9a9a9;
+  --kw:#569cd6;--str:#ce9178;--num:#b5cea8;--cmt:#6a9955;
+  --fn:#dcdcaa;--type:#4ec9b0;--pp:#c586c0;--punct:#808080;--const:#4fc1ff;--param:#9cdcfe;--macro:#dcdcaa;
+  --font-code:"Cascadia Code","Fira Code","JetBrains Mono","Source Code Pro",Consolas,"Courier New",monospace;
+  --font-ui:-apple-system,"Segoe UI",Roboto,"Noto Sans SC",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font-ui);background:var(--ed-bg);color:var(--ed-fg);touch-action:manipulation}
+
+/* ─── Title Bar ───────────────────────────────────────── */
+.titlebar{display:flex;align-items:center;height:36px;background:var(--titlebar-bg);color:var(--titlebar-fg);padding:0 8px;font-size:13px;gap:8px;flex-shrink:0;user-select:none;-webkit-user-select:none}
+.titlebar .menu-btn{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:none;background:0 0;color:var(--titlebar-fg);font-size:18px;cursor:pointer;border-radius:4px}
+.titlebar .menu-btn:active{background:rgba(255,255,255,.1)}
+.titlebar .title{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;opacity:.9}
+.titlebar .title-actions{display:flex;gap:4px}
+.titlebar .title-actions button{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:none;background:0 0;color:var(--titlebar-fg);font-size:14px;cursor:pointer;border-radius:4px;opacity:.7}
+.titlebar .title-actions button:active{opacity:1;background:rgba(255,255,255,.1)}
+
+/* ─── Main Layout ─────────────────────────────────────── */
+.main-wrap{display:flex;flex:1;overflow:hidden;position:relative}
+
+/* ─── Activity Bar (narrow icon strip) ────────────────── */
+.actbar{width:40px;background:var(--actbar-bg);display:flex;flex-direction:column;align-items:center;padding:4px 0;flex-shrink:0;z-index:50}
+.actbar .ab-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:none;background:0 0;color:var(--actbar-dim);font-size:20px;cursor:pointer;border-radius:4px;position:relative;margin:1px 0}
+.actbar .ab-btn.active{color:var(--actbar-fg)}
+.actbar .ab-btn.active::before{content:'';position:absolute;left:0;top:6px;bottom:6px;width:2px;background:var(--actbar-fg);border-radius:0 2px 2px 0}
+.actbar .ab-btn:active{background:rgba(255,255,255,.1)}
+.actbar .ab-spacer{flex:1}
+.actbar .ab-badge{position:absolute;top:4px;right:4px;width:14px;height:14px;background:var(--actbar-badge);color:#fff;font-size:9px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold}
+
+/* ─── Sidebar ─────────────────────────────────────────── */
+.sidebar{width:240px;background:var(--side-bg);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;z-index:40}
+.sidebar.hidden{display:none}
+.side-header{height:32px;display:flex;align-items:center;padding:0 12px;font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--side-hdr);text-transform:uppercase;flex-shrink:0}
+.side-header .sh-actions{margin-left:auto;display:flex;gap:2px}
+.side-header .sh-actions button{width:22px;height:22px;border:none;background:0 0;color:var(--side-hdr);font-size:14px;cursor:pointer;border-radius:3px;display:flex;align-items:center;justify-content:center}
+.side-header .sh-actions button:active{background:rgba(255,255,255,.1)}
+.side-tree{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 0}
+.side-tree::-webkit-scrollbar{width:6px}
+.side-tree::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:3px}
+
+/* File tree items */
+.tree-item{display:flex;align-items:center;height:22px;padding-right:8px;cursor:pointer;font-size:13px;color:var(--side-fg);white-space:nowrap;overflow:hidden}
+.tree-item:hover{background:var(--side-hover)}
+.tree-item.selected{background:var(--side-sel)}
+.tree-item .ti-indent{flex-shrink:0}
+.tree-item .ti-arrow{width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;opacity:.7;transition:transform .1s}
+.tree-item .ti-arrow.open{transform:rotate(90deg)}
+.tree-item .ti-arrow.none{visibility:hidden}
+.tree-item .ti-icon{width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-right:4px}
+.tree-item .ti-name{overflow:hidden;text-overflow:ellipsis}
+.ti-icon.folder{color:#dcb67a}
+.ti-icon.c-file{color:#519aba}
+.ti-icon.h-file{color:#a074c4}
+.ti-icon.txt-file{color:#cbcb41}
+.ti-icon.mk-file{color:#e37933}
+.ti-icon.git-file{color:#e64d3d}
+
+/* ─── Editor Area ─────────────────────────────────────── */
+.editor-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* Tab Bar */
+.tabbar{display:flex;height:34px;background:var(--tab-border);overflow-x:auto;overflow-y:hidden;flex-shrink:0;-webkit-overflow-scrolling:touch}
+.tabbar::-webkit-scrollbar{height:0}
+.tab-item{display:flex;align-items:center;height:34px;padding:0 10px;gap:6px;cursor:pointer;font-size:12px;white-space:nowrap;flex-shrink:0;border-right:1px solid var(--tab-border);background:var(--tab-bg);color:var(--tab-dim-fg);position:relative}
+.tab-item.active{background:var(--tab-act-bg);color:var(--tab-act-fg)}
+.tab-item.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:var(--tab-act-bg)}
+.tab-item .tab-icon{font-size:12px}
+.tab-item .tab-close{width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:11px;border:none;background:0 0;color:inherit;cursor:pointer;border-radius:3px;opacity:0}
+.tab-item:hover .tab-close,.tab-item.active .tab-close{opacity:.6}
+.tab-item .tab-close:hover{opacity:1;background:rgba(255,255,255,.1)}
+.tab-item .tab-dot{width:8px;height:8px;border-radius:50%;background:#ccc;display:none}
+.tab-item.modified .tab-dot{display:block}
+.tab-item.modified .tab-close{display:none}
+
+/* Breadcrumb */
+.breadcrumb{height:22px;display:flex;align-items:center;padding:0 12px;background:var(--bread-bg);color:var(--bread-fg);font-size:11px;gap:4px;flex-shrink:0;overflow:hidden}
+.breadcrumb span{opacity:.7}
+.breadcrumb .bc-sep{opacity:.4}
+
+/* Editor Core */
+.editor-core{flex:1;display:flex;position:relative;overflow:hidden}
+#gutter{min-width:42px;padding:4px 8px 4px 8px;overflow:hidden;background:var(--gutter-bg);color:var(--gutter-fg);text-align:right;user-select:none;-webkit-user-select:none;font-family:var(--font-code);font-size:14px;line-height:1.5;white-space:nowrap}
+.ln{display:block;height:21px}
+.ln.active{color:var(--gutter-act);font-weight:bold}
+#code-wrap{flex:1;position:relative;overflow:hidden}
+#active-line{position:absolute;left:0;width:100%;height:21px;background:var(--line-hl);z-index:0;pointer-events:none}
+#highlight,#textarea{position:absolute;top:0;left:0;width:100%;height:100%;font-family:var(--font-code);font-size:14px;line-height:1.5;padding:4px 12px;white-space:pre;overflow:auto;tab-size:4;-moz-tab-size:4}
+#highlight{pointer-events:none;z-index:1;color:var(--ed-fg);background:0 0}
+#textarea{z-index:2;background:0 0;color:transparent;caret-color:var(--cursor);border:none;outline:none;resize:none;-webkit-text-fill-color:transparent}
+#textarea::selection{background:var(--sel)}
+#textarea::-webkit-scrollbar{width:8px;height:8px}
+#textarea::-webkit-scrollbar-track{background:0 0}
+#textarea::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:4px}
+
+/* Minimap */
+.minimap{width:60px;background:var(--ed-bg);border-left:1px solid var(--border);overflow:hidden;flex-shrink:0;position:relative;display:none}
+@media(min-width:600px){.minimap{display:block}}
+.minimap canvas{width:100%;height:100%}
+.minimap .mm-viewport{position:absolute;left:0;right:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);pointer-events:none}
+
+/* Find Bar */
+#find-bar{display:none;position:absolute;top:0;right:0;left:0;z-index:100;background:var(--find-bg);border-bottom:1px solid var(--border);padding:6px 10px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+#find-bar.show{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.find-input{flex:1;min-width:80px;padding:4px 8px;border:1px solid var(--border);border-radius:3px;background:var(--find-input);color:var(--ed-fg);font-size:13px;font-family:var(--font-code);outline:none}
+.find-input:focus{border-color:var(--sb-bg)}
+.find-btn{padding:3px 6px;background:0 0;border:1px solid transparent;color:var(--ed-fg);cursor:pointer;border-radius:3px;font-size:13px;height:26px;min-width:26px;display:flex;align-items:center;justify-content:center;opacity:.7}
+.find-btn:hover,.find-btn:active{background:var(--bar-btn);opacity:1}
+.find-btn.active{background:var(--sb-bg);color:#fff;opacity:1}
+.find-count{font-size:11px;color:var(--gutter-fg);white-space:nowrap}
+
+/* ─── Extra Keys Toolbar ──────────────────────────────── */
+.extrakeys{height:38px;background:var(--bar-bg);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 2px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;flex-shrink:0}
+.extrakeys::-webkit-scrollbar{height:0}
+.ek{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:30px;margin:0 1px;padding:0 8px;background:var(--bar-btn);color:var(--bar-fg);border:none;border-radius:4px;font-family:var(--font-code);font-size:14px;cursor:pointer;flex-shrink:0}
+.ek:active{opacity:.5}
+.ek-sep{width:1px;height:20px;background:var(--border);margin:0 3px;flex-shrink:0}
+
+/* ─── Status Bar ──────────────────────────────────────── */
+.statusbar{display:flex;align-items:center;height:22px;background:var(--sb-bg);color:var(--sb-fg);padding:0 8px;font-size:11px;flex-shrink:0;gap:12px;user-select:none;-webkit-user-select:none}
+.statusbar .sb-left{display:flex;align-items:center;gap:10px}
+.statusbar .sb-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.statusbar .sb-item{display:flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap;opacity:.9}
+.statusbar .sb-item:hover{opacity:1}
+
+/* ─── Autocomplete ────────────────────────────────────── */
+#autocomplete{display:none;position:absolute;z-index:200;background:var(--side-bg);border:1px solid var(--border);border-radius:4px;box-shadow:0 4px 16px rgba(0,0,0,.3);max-height:180px;overflow-y:auto;min-width:180px;max-width:320px}
+#autocomplete.show{display:block}
+.ac-item{padding:4px 10px;cursor:pointer;display:flex;align-items:center;font-size:13px;color:var(--ed-fg);gap:6px}
+.ac-item:hover,.ac-item.selected{background:var(--sel)}
+.ac-icon{width:16px;text-align:center;font-size:11px;opacity:.7;font-family:var(--font-code)}
+.ac-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-code)}
+.ac-detail{font-size:10px;opacity:.5}
+
+/* ─── Mobile Sidebar Overlay ──────────────────────────── */
+.sidebar-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:35}
+.sidebar-overlay.show{display:block}
+@media(max-width:600px){
+  .sidebar{position:absolute;left:0;top:0;bottom:0;z-index:40;box-shadow:4px 0 16px rgba(0,0,0,.4)}
+  .actbar{display:none}
+}
+@media(min-width:601px){
+  .sidebar-overlay{display:none!important}
+}
+
+/* ─── Syntax Tokens ───────────────────────────────────── */
+.t-kw{color:var(--kw)}.t-str{color:var(--str)}.t-num{color:var(--num)}.t-cmt{color:var(--cmt);font-style:italic}
+.t-fn{color:var(--fn)}.t-type{color:var(--type)}.t-pp{color:var(--pp)}.t-punct{color:var(--punct)}
+.t-const{color:var(--const)}.t-param{color:var(--param)}.t-macro{color:var(--macro)}
+
+/* ─── Scrollbar sync ──────────────────────────────────── */
+.scroll-sync{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+
+/* ─── Welcome Panel (when no file open) ───────────────── */
+.welcome{display:none;flex:1;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--gutter-fg)}
+.welcome.show{display:flex;flex-direction:column}
+.welcome h2{font-size:20px;margin-bottom:8px;color:var(--ed-fg);font-weight:400}
+.welcome .wl-logo{font-size:48px;margin-bottom:16px;color:var(--kw);font-family:var(--font-code)}
+.welcome .wl-hint{font-size:13px;line-height:1.8}
+.welcome .wl-hint kbd{background:var(--bar-btn);padding:2px 6px;border-radius:3px;font-family:var(--font-code);font-size:12px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ FULL VS CODE LAYOUT ═══════════ -->
+<div id="app" style="display:flex;flex-direction:column;width:100%;height:100%">
+
+<!-- Title Bar -->
+<div class="titlebar">
+  <button class="menu-btn" id="btn-menu" title="菜单">☰</button>
+  <span class="title" id="title-text">main.c — my_project</span>
+  <div class="title-actions">
+    <button id="btn-undo" title="撤销">↶</button>
+    <button id="btn-redo" title="重做">↷</button>
+    <button id="btn-find" title="查找">⌕</button>
+    <button id="btn-run" title="运行">▶</button>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="main-wrap">
+
+  <!-- Activity Bar -->
+  <div class="actbar" id="actbar">
+    <button class="ab-btn active" data-panel="explorer" title="资源管理器">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7V17a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+    </button>
+    <button class="ab-btn" data-panel="search" title="搜索">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+    </button>
+    <button class="ab-btn" data-panel="git" title="源代码管理">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="6" cy="18" r="2"/><path d="M6 8v8M6 6h0M18 16V8a2 2 0 00-2-2H8"/></svg>
+      <span class="ab-badge">3</span>
+    </button>
+    <button class="ab-btn" data-panel="debug" title="运行和调试">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="5,3 19,12 5,21"/></svg>
+    </button>
+    <div class="ab-spacer"></div>
+    <button class="ab-btn" data-panel="settings" title="设置">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    </button>
+  </div>
+
+  <!-- Sidebar Overlay (mobile) -->
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <div class="side-header">
+      <span>资源管理器</span>
+      <div class="sh-actions">
+        <button title="新建文件" id="btn-newfile">+</button>
+        <button title="刷新" id="btn-refresh">↻</button>
+      </div>
+    </div>
+    <div class="side-tree" id="file-tree"></div>
+  </div>
+
+  <!-- Editor Area -->
+  <div class="editor-area">
+    <!-- Tab Bar -->
+    <div class="tabbar" id="tabbar"></div>
+
+    <!-- Breadcrumb -->
+    <div class="breadcrumb" id="breadcrumb"></div>
+
+    <!-- Find Bar -->
+    <div id="find-bar">
+      <input id="find-input" class="find-input" placeholder="查找..." spellcheck="false">
+      <span class="find-count" id="find-count"></span>
+      <button class="find-btn" id="btn-regex" title="正则表达式">.*</button>
+      <button class="find-btn" id="btn-case" title="区分大小写">Aa</button>
+      <button class="find-btn" id="btn-fprev" title="上一个">▲</button>
+      <button class="find-btn" id="btn-fnext" title="下一个">▼</button>
+      <button class="find-btn" id="btn-fclose" title="关闭">✕</button>
+    </div>
+
+    <!-- Welcome Screen -->
+    <div class="welcome show" id="welcome">
+      <div class="wl-logo">{ }</div>
+      <h2>Linodx 代码编辑器</h2>
+      <div class="wl-hint">
+        点击左侧文件开始编辑<br>
+        或从菜单创建新文件
+      </div>
+    </div>
+
+    <!-- Code Editor -->
+    <div class="editor-core" id="editor-core" style="display:none">
+      <div id="gutter"></div>
+      <div id="code-wrap">
+        <div id="active-line"></div>
+        <div id="highlight"></div>
+        <textarea id="textarea" spellcheck="false" autocapitalize="none" autocomplete="off" autocorrect="off"></textarea>
+      </div>
+      <div class="minimap" id="minimap">
+        <canvas id="minimap-canvas"></canvas>
+        <div class="mm-viewport" id="mm-viewport"></div>
+      </div>
+    </div>
+
+    <!-- Autocomplete -->
+    <div id="autocomplete"></div>
+  </div>
+</div>
+
+<!-- Extra Keys Toolbar -->
+<div class="extrakeys" id="extrakeys"></div>
+
+<!-- Status Bar -->
+<div class="statusbar" id="statusbar">
+  <div class="sb-left">
+    <span class="sb-item" id="sb-branch">⎇ main</span>
+    <span class="sb-item" id="sb-errors">✕ 0 ⚠ 0</span>
+  </div>
+  <div class="sb-right">
+    <span class="sb-item" id="sb-pos">Ln 1, Col 1</span>
+    <span class="sb-item" id="sb-encoding">UTF-8</span>
+    <span class="sb-item" id="sb-indent">空格: 4</span>
+    <span class="sb-item" id="sb-lang">C</span>
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   Linodx Code Editor Engine — Complete Mobile VS Code Clone
+   ═══════════════════════════════════════════════════════════ */
+(function(){
+'use strict';
+
+// ─── Demo project file system ───────────────────────────
+const PROJECT = {
+  name: 'my_project',
+  children: [
+    { name: 'src', children: [
+      { name: 'main.c', lang: 'c', content:
+`#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "utils.h"
+
+#define MAX_SIZE 1024
+#define VERSION "1.0.0"
+
+// 链表节点结构体
+typedef struct Node {
+    int data;
+    struct Node *next;
+} Node;
+
+// 创建新节点
+Node* create_node(int value) {
+    Node *node = (Node*)malloc(sizeof(Node));
+    if (node == NULL) {
+        fprintf(stderr, "内存分配失败!\\n");
+        exit(EXIT_FAILURE);
+    }
+    node->data = value;
+    node->next = NULL;
+    return node;
+}
+
+// 在链表末尾追加节点
+void append(Node **head, int value) {
+    Node *new_node = create_node(value);
+    if (*head == NULL) {
+        *head = new_node;
+        return;
+    }
+    Node *current = *head;
+    while (current->next != NULL) {
+        current = current->next;
+    }
+    current->next = new_node;
+}
+
+// 打印链表
+void print_list(const Node *head) {
+    const Node *current = head;
+    printf("链表: ");
+    while (current != NULL) {
+        printf("%d", current->data);
+        if (current->next != NULL) {
+            printf(" -> ");
+        }
+        current = current->next;
+    }
+    printf("\\n");
+}
+
+// 释放链表内存
+void free_list(Node *head) {
+    Node *tmp;
+    while (head != NULL) {
+        tmp = head;
+        head = head->next;
+        free(tmp);
+    }
+}
+
+// 查找节点
+Node* find_node(Node *head, int value) {
+    while (head != NULL) {
+        if (head->data == value) {
+            return head;
+        }
+        head = head->next;
+    }
+    return NULL;
+}
+
+// 删除节点
+int delete_node(Node **head, int value) {
+    if (*head == NULL) return 0;
+
+    if ((*head)->data == value) {
+        Node *tmp = *head;
+        *head = (*head)->next;
+        free(tmp);
+        return 1;
+    }
+
+    Node *prev = *head;
+    Node *curr = (*head)->next;
+    while (curr != NULL) {
+        if (curr->data == value) {
+            prev->next = curr->next;
+            free(curr);
+            return 1;
+        }
+        prev = curr;
+        curr = curr->next;
+    }
+    return 0;
+}
+
+int main(int argc, char *argv[]) {
+    printf("=== 链表演示程序 v%s ===\\n", VERSION);
+
+    Node *list = NULL;
+
+    // 构建链表
+    for (int i = 1; i <= 10; i++) {
+        append(&list, i * 10);
+    }
+
+    print_list(list);
+
+    // 查找
+    int target = 50;
+    Node *found = find_node(list, target);
+    if (found) {
+        printf("找到节点: %d\\n", found->data);
+    } else {
+        printf("未找到 %d\\n", target);
+    }
+
+    // 删除
+    delete_node(&list, 30);
+    printf("删除 30 后: ");
+    print_list(list);
+
+    // 释放
+    free_list(list);
+    printf("内存已释放\\n");
+
+    return 0;
+}` },
+      { name: 'utils.h', lang: 'c', content:
+`#ifndef UTILS_H
+#define UTILS_H
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+// 工具宏定义
+#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define CLAMP(x, lo, hi) MIN(MAX(x, lo), hi)
+
+// 字符串工具
+static inline int str_starts_with(const char *str, const char *prefix) {
+    return strncmp(str, prefix, strlen(prefix)) == 0;
+}
+
+static inline int str_ends_with(const char *str, const char *suffix) {
+    size_t str_len = strlen(str);
+    size_t suf_len = strlen(suffix);
+    if (suf_len > str_len) return 0;
+    return strcmp(str + str_len - suf_len, suffix) == 0;
+}
+
+// 计时工具
+typedef struct Timer {
+    clock_t start;
+    const char *label;
+} Timer;
+
+static inline Timer timer_start(const char *label) {
+    Timer t = { clock(), label };
+    return t;
+}
+
+static inline void timer_end(Timer *t) {
+    double elapsed = (double)(clock() - t->start) / CLOCKS_PER_SEC;
+    printf("[%s] 耗时: %.4f 秒\\n", t->label, elapsed);
+}
+
+// 安全内存分配
+static inline void* safe_malloc(size_t size) {
+    void *ptr = malloc(size);
+    if (!ptr) {
+        fprintf(stderr, "内存分配失败: %zu 字节\\n", size);
+        exit(EXIT_FAILURE);
+    }
+    return ptr;
+}
+
+#endif /* UTILS_H */` },
+      { name: 'sorting.c', lang: 'c', content:
+`#include <stdio.h>
+#include <string.h>
+
+// 冒泡排序
+void bubble_sort(int arr[], int n) {
+    for (int i = 0; i < n - 1; i++) {
+        int swapped = 0;
+        for (int j = 0; j < n - i - 1; j++) {
+            if (arr[j] > arr[j + 1]) {
+                int tmp = arr[j];
+                arr[j] = arr[j + 1];
+                arr[j + 1] = tmp;
+                swapped = 1;
+            }
+        }
+        if (!swapped) break;
+    }
+}
+
+// 快速排序
+void quick_sort(int arr[], int low, int high) {
+    if (low < high) {
+        int pivot = arr[high];
+        int i = low - 1;
+        for (int j = low; j < high; j++) {
+            if (arr[j] < pivot) {
+                i++;
+                int tmp = arr[i];
+                arr[i] = arr[j];
+                arr[j] = tmp;
+            }
+        }
+        int tmp = arr[i + 1];
+        arr[i + 1] = arr[high];
+        arr[high] = tmp;
+        int pi = i + 1;
+
+        quick_sort(arr, low, pi - 1);
+        quick_sort(arr, pi + 1, high);
+    }
+}
+
+void print_array(int arr[], int n) {
+    for (int i = 0; i < n; i++) {
+        printf("%d ", arr[i]);
+    }
+    printf("\\n");
+}
+
+int main(void) {
+    int data[] = {64, 34, 25, 12, 22, 11, 90};
+    int n = sizeof(data) / sizeof(data[0]);
+
+    printf("原始数组: ");
+    print_array(data, n);
+
+    // 用快排
+    quick_sort(data, 0, n - 1);
+    printf("排序结果: ");
+    print_array(data, n);
+
+    return 0;
+}` },
+    ]},
+    { name: 'include', children: [
+      { name: 'config.h', lang: 'c', content:
+`#ifndef CONFIG_H
+#define CONFIG_H
+
+// 项目配置
+#define PROJECT_NAME "my_project"
+#define PROJECT_VERSION "1.0.0"
+#define DEBUG_MODE 1
+
+// 编译选项
+#ifdef _WIN32
+    #define OS_NAME "Windows"
+#elif __APPLE__
+    #define OS_NAME "macOS"
+#elif __linux__
+    #define OS_NAME "Linux"
+#else
+    #define OS_NAME "Unknown"
+#endif
+
+#endif /* CONFIG_H */` },
+    ]},
+    { name: 'Makefile', lang: 'makefile', content:
+`CC = gcc
+CFLAGS = -Wall -Wextra -std=c11 -g
+SRC_DIR = src
+INC_DIR = include
+BUILD_DIR = build
+
+SRCS = $(wildcard $(SRC_DIR)/*.c)
+OBJS = $(SRCS:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
+TARGET = $(BUILD_DIR)/my_project
+
+.PHONY: all clean run
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+\t@mkdir -p $(BUILD_DIR)
+\t$(CC) $(CFLAGS) -o $@ $^
+
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
+\t@mkdir -p $(BUILD_DIR)
+\t$(CC) $(CFLAGS) -I$(INC_DIR) -c -o $@ $<
+
+run: $(TARGET)
+\t./$(TARGET)
+
+clean:
+\trm -rf $(BUILD_DIR)` },
+    { name: 'README.md', lang: 'markdown', content:
+`# My Project
+
+一个C语言链表演示项目。
+
+## 构建
+
+\`\`\`bash
+make
+\`\`\`
+
+## 运行
+
+\`\`\`bash
+make run
+\`\`\`
+
+## 项目结构
+
+- \`src/\` — 源代码
+- \`include/\` — 头文件
+- \`Makefile\` — 构建脚本` },
+    { name: '.gitignore', lang: 'plaintext', content:
+`build/
+*.o
+*.exe
+.DS_Store
+*.swp
+*~` },
+  ]
+};
+
+// ─── State ──────────────────────────────────────────────
+let openFiles = []; // [{path, name, lang, content, modified, scrollTop, cursorPos}]
+let activeFileIdx = -1;
+let sidebarOpen = window.innerWidth > 600;
+let currentLine = 1, currentCol = 1;
+let undoStack = [], redoStack = [], MAX_UNDO = 300;
+let lastContent = '';
+let findState = { open: false, useRegex: false, matchCase: false, matches: [], currentMatch: -1 };
+
+// ─── DOM ────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const textarea = $('textarea');
+const highlight = $('highlight');
+const gutter = $('gutter');
+const activeLine = $('active-line');
+const tabbar = $('tabbar');
+const breadcrumb = $('breadcrumb');
+const fileTree = $('file-tree');
+const editorCore = $('editor-core');
+const welcome = $('welcome');
+const findBar = $('find-bar');
+const findInput = $('find-input');
+const findCount = $('find-count');
+const extrakeys = $('extrakeys');
+const sidebar = $('sidebar');
+const sidebarOverlay = $('sidebar-overlay');
+const titleText = $('title-text');
+const acPopup = $('autocomplete');
+
+// ─── File Tree Rendering ────────────────────────────────
+function renderTree(node, container, path, depth) {
+  if (node.children) {
+    node.children.sort((a,b) => {
+      if (a.children && !b.children) return -1;
+      if (!a.children && b.children) return 1;
+      return a.name.localeCompare(b.name);
+    });
+    node.children.forEach(child => {
+      const childPath = path ? path + '/' + child.name : child.name;
+      const div = document.createElement('div');
+      div.className = 'tree-item';
+      div.style.paddingLeft = (8 + depth * 16) + 'px';
+      const isDir = !!child.children;
+      const arrow = document.createElement('span');
+      arrow.className = 'ti-arrow' + (isDir ? '' : ' none');
+      if (isDir) arrow.textContent = '▶';
+      const icon = document.createElement('span');
+      icon.className = 'ti-icon' + (isDir ? ' folder' : getFileIconClass(child.name));
+      icon.textContent = isDir ? '📁' : getFileEmoji(child.name);
+      const name = document.createElement('span');
+      name.className = 'ti-name';
+      name.textContent = child.name;
+      div.appendChild(arrow);
+      div.appendChild(icon);
+      div.appendChild(name);
+      container.appendChild(div);
+
+      if (isDir) {
+        const subContainer = document.createElement('div');
+        subContainer.style.display = 'none';
+        container.appendChild(subContainer);
+        div.addEventListener('click', () => {
+          const open = subContainer.style.display !== 'none';
+          subContainer.style.display = open ? 'none' : 'block';
+          arrow.classList.toggle('open', !open);
+          arrow.textContent = !open ? '▼' : '▶';
+          icon.textContent = !open ? '📂' : '📁';
+        });
+        renderTree(child, subContainer, childPath, depth + 1);
+      } else {
+        div.addEventListener('click', () => {
+          openFile(childPath, child.name, child.lang, child.content);
+          // Mobile: close sidebar
+          if (window.innerWidth <= 600) toggleSidebar(false);
+        });
+      }
+    });
+  }
+}
+
+function getFileIconClass(name) {
+  if (/\.c$/i.test(name)) return ' c-file';
+  if (/\.h$/i.test(name)) return ' h-file';
+  if (/\.md$/i.test(name)) return ' txt-file';
+  if (/makefile/i.test(name)) return ' mk-file';
+  if (/\.git/i.test(name)) return ' git-file';
+  return ' txt-file';
+}
+function getFileEmoji(name) {
+  if (/\.c$/i.test(name)) return '🇨';
+  if (/\.h$/i.test(name)) return '📋';
+  if (/\.md$/i.test(name)) return '📝';
+  if (/makefile/i.test(name)) return '⚙️';
+  if (/\.git/i.test(name)) return '🔒';
+  return '📄';
+}
+
+// ─── File Open/Tab Management ───────────────────────────
+function openFile(path, name, lang, content) {
+  // Check if already open
+  let idx = openFiles.findIndex(f => f.path === path);
+  if (idx >= 0) {
+    switchToTab(idx);
+    return;
+  }
+  // Save current file state
+  saveCurrentFileState();
+  // Add new file
+  openFiles.push({ path, name, lang, content, modified: false, scrollTop: 0, cursorPos: 0 });
+  idx = openFiles.length - 1;
+  switchToTab(idx);
+}
+
+function switchToTab(idx) {
+  if (idx < 0 || idx >= openFiles.length) return;
+  saveCurrentFileState();
+  activeFileIdx = idx;
+  const f = openFiles[idx];
+  // Show editor, hide welcome
+  editorCore.style.display = 'flex';
+  welcome.classList.remove('show');
+  // Set content
+  textarea.value = f.content;
+  lastContent = f.content;
+  undoStack = []; redoStack = [];
+  // Update UI
+  updateHighlight();
+  updateGutter();
+  updateTabs();
+  updateBreadcrumb();
+  updateTitle();
+  updateStatusLang();
+  // Restore scroll & cursor
+  textarea.scrollTop = f.scrollTop || 0;
+  highlight.scrollTop = f.scrollTop || 0;
+  if (f.cursorPos) {
+    textarea.setSelectionRange(f.cursorPos, f.cursorPos);
+  }
+  textarea.focus();
+  updateCursorPos();
+  updateActiveLine();
+  // Select in sidebar
+  document.querySelectorAll('.tree-item').forEach(el => el.classList.remove('selected'));
+  const items = document.querySelectorAll('.tree-item');
+  items.forEach(item => {
+    if (item.querySelector('.ti-name')?.textContent === f.name) {
+      item.classList.add('selected');
+    }
+  });
+}
+
+function closeTab(idx) {
+  if (idx < 0 || idx >= openFiles.length) return;
+  openFiles.splice(idx, 1);
+  if (openFiles.length === 0) {
+    activeFileIdx = -1;
+    editorCore.style.display = 'none';
+    welcome.classList.add('show');
+    updateTabs();
+    updateTitle();
+    return;
+  }
+  if (activeFileIdx >= openFiles.length) activeFileIdx = openFiles.length - 1;
+  if (activeFileIdx === idx) {
+    switchToTab(Math.min(idx, openFiles.length - 1));
+  } else if (activeFileIdx > idx) {
+    activeFileIdx--;
+  }
+  updateTabs();
+}
+
+function saveCurrentFileState() {
+  if (activeFileIdx >= 0 && activeFileIdx < openFiles.length) {
+    const f = openFiles[activeFileIdx];
+    f.content = textarea.value;
+    f.scrollTop = textarea.scrollTop;
+    f.cursorPos = textarea.selectionStart;
+  }
+}
+
+// ─── Tab Bar Rendering ──────────────────────────────────
+function updateTabs() {
+  tabbar.innerHTML = '';
+  openFiles.forEach((f, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'tab-item' + (i === activeFileIdx ? ' active' : '') + (f.modified ? ' modified' : '');
+    const icon = document.createElement('span');
+    icon.className = 'tab-icon';
+    icon.textContent = getFileEmoji(f.name);
+    const label = document.createElement('span');
+    label.textContent = f.name;
+    const dot = document.createElement('span');
+    dot.className = 'tab-dot';
+    const close = document.createElement('button');
+    close.className = 'tab-close';
+    close.textContent = '✕';
+    close.addEventListener('click', e => { e.stopPropagation(); closeTab(i); });
+    tab.appendChild(icon);
+    tab.appendChild(label);
+    tab.appendChild(dot);
+    tab.appendChild(close);
+    tab.addEventListener('click', () => switchToTab(i));
+    tabbar.appendChild(tab);
+  });
+}
+
+function updateBreadcrumb() {
+  if (activeFileIdx < 0) { breadcrumb.innerHTML = ''; return; }
+  const f = openFiles[activeFileIdx];
+  const parts = f.path.split('/');
+  breadcrumb.innerHTML = '<span>' + PROJECT.name + '</span>' +
+    parts.map(p => '<span class="bc-sep">›</span><span>' + p + '</span>').join('');
+}
+
+function updateTitle() {
+  if (activeFileIdx < 0) {
+    titleText.textContent = 'Linodx 代码编辑器';
+  } else {
+    const f = openFiles[activeFileIdx];
+    titleText.textContent = (f.modified ? '● ' : '') + f.name + ' — ' + PROJECT.name;
+  }
+}
+
+function updateStatusLang() {
+  if (activeFileIdx < 0) return;
+  const f = openFiles[activeFileIdx];
+  const langMap = { c: 'C', markdown: 'Markdown', makefile: 'Makefile', plaintext: 'Plain Text' };
+  $('sb-lang').textContent = langMap[f.lang] || f.lang;
+}
+
+// ─── Sidebar Toggle ─────────────────────────────────────
+function toggleSidebar(forceState) {
+  sidebarOpen = typeof forceState === 'boolean' ? forceState : !sidebarOpen;
+  sidebar.classList.toggle('hidden', !sidebarOpen);
+  sidebarOverlay.classList.toggle('show', sidebarOpen && window.innerWidth <= 600);
+  // Activity bar icon
+  document.querySelectorAll('.ab-btn').forEach(b => {
+    if (b.dataset.panel === 'explorer') b.classList.toggle('active', sidebarOpen);
+  });
+}
+
+// ─── C Syntax Highlighting ──────────────────────────────
+const C_KEYWORDS = new Set(['auto','break','case','char','const','continue','default','do','double','else','enum','extern','float','for','goto','if','inline','int','long','register','restrict','return','short','signed','sizeof','static','struct','switch','typedef','union','unsigned','void','volatile','while','_Bool','_Complex','_Imaginary','NULL','true','false','stdin','stdout','stderr','EOF','EXIT_SUCCESS','EXIT_FAILURE']);
+const C_TYPES = new Set(['int','char','float','double','void','long','short','unsigned','signed','size_t','ssize_t','int8_t','int16_t','int32_t','int64_t','uint8_t','uint16_t','uint32_t','uint64_t','ptrdiff_t','intptr_t','uintptr_t','FILE','time_t','clock_t','pid_t','bool']);
+const C_BUILTINS = new Set(['printf','fprintf','sprintf','snprintf','scanf','sscanf','malloc','calloc','realloc','free','memcpy','memmove','memset','memcmp','strlen','strcpy','strncpy','strcat','strncat','strcmp','strncmp','strstr','strchr','strrchr','strtol','strtoul','strtod','atoi','atol','atof','fopen','fclose','fread','fwrite','fgets','fputs','fseek','ftell','fflush','exit','abort','system','getenv','qsort','bsearch','rand','srand','time','clock','sleep']);
+
+function highlightC(code) {
+  let html = '';
+  let i = 0;
+  const len = code.length;
+
+  while (i < len) {
+    // Preprocessor
+    if (code[i] === '#' && (i === 0 || code[i-1] === '\n')) {
+      let end = i;
+      while (end < len && code[end] !== '\n') {
+        if (code[end] === '\\' && end + 1 < len && code[end+1] === '\n') end += 2;
+        else end++;
+      }
+      const line = code.slice(i, end);
+      // Highlight #include with angle brackets or quotes
+      const m = line.match(/^(#\s*\w+)(\s*)(.*)$/);
+      if (m) {
+        html += '<span class="t-pp">' + esc(m[1]) + '</span>' + esc(m[2]);
+        if (m[3].startsWith('<') || m[3].startsWith('"')) {
+          html += '<span class="t-str">' + esc(m[3]) + '</span>';
+        } else {
+          html += esc(m[3]);
+        }
+      } else {
+        html += '<span class="t-pp">' + esc(line) + '</span>';
+      }
+      i = end;
+      continue;
+    }
+    // Block comment
+    if (code[i] === '/' && i + 1 < len && code[i+1] === '*') {
+      let end = code.indexOf('*/', i + 2);
+      if (end < 0) end = len; else end += 2;
+      html += '<span class="t-cmt">' + esc(code.slice(i, end)) + '</span>';
+      i = end;
+      continue;
+    }
+    // Line comment
+    if (code[i] === '/' && i + 1 < len && code[i+1] === '/') {
+      let end = code.indexOf('\n', i);
+      if (end < 0) end = len;
+      html += '<span class="t-cmt">' + esc(code.slice(i, end)) + '</span>';
+      i = end;
+      continue;
+    }
+    // String
+    if (code[i] === '"') {
+      let end = i + 1;
+      while (end < len && code[end] !== '"') {
+        if (code[end] === '\\') end++;
+        end++;
+      }
+      if (end < len) end++;
+      html += '<span class="t-str">' + esc(code.slice(i, end)) + '</span>';
+      i = end;
+      continue;
+    }
+    // Char literal
+    if (code[i] === "'") {
+      let end = i + 1;
+      while (end < len && code[end] !== "'") {
+        if (code[end] === '\\') end++;
+        end++;
+      }
+      if (end < len) end++;
+      html += '<span class="t-str">' + esc(code.slice(i, end)) + '</span>';
+      i = end;
+      continue;
+    }
+    // Number
+    if (/[0-9]/.test(code[i]) && (i === 0 || !/[a-zA-Z_]/.test(code[i-1]))) {
+      let end = i;
+      if (code[i] === '0' && end + 1 < len && (code[end+1] === 'x' || code[end+1] === 'X')) {
+        end += 2;
+        while (end < len && /[0-9a-fA-F]/.test(code[end])) end++;
+      } else {
+        while (end < len && /[0-9.]/.test(code[end])) end++;
+        if (end < len && (code[end] === 'e' || code[end] === 'E')) {
+          end++;
+          if (end < len && (code[end] === '+' || code[end] === '-')) end++;
+          while (end < len && /[0-9]/.test(code[end])) end++;
+        }
+      }
+      while (end < len && /[uUlLfF]/.test(code[end])) end++;
+      html += '<span class="t-num">' + esc(code.slice(i, end)) + '</span>';
+      i = end;
+      continue;
+    }
+    // Identifier / keyword
+    if (/[a-zA-Z_]/.test(code[i])) {
+      let end = i;
+      while (end < len && /[a-zA-Z0-9_]/.test(code[end])) end++;
+      const word = code.slice(i, end);
+      // Look ahead for ( => function call
+      let la = end;
+      while (la < len && code[la] === ' ') la++;
+      if (C_TYPES.has(word)) {
+        html += '<span class="t-type">' + esc(word) + '</span>';
+      } else if (C_KEYWORDS.has(word)) {
+        html += '<span class="t-kw">' + esc(word) + '</span>';
+      } else if (la < len && code[la] === '(') {
+        html += '<span class="t-fn">' + esc(word) + '</span>';
+      } else if (word === word.toUpperCase() && word.length > 1 && /^[A-Z_][A-Z_0-9]*$/.test(word)) {
+        html += '<span class="t-macro">' + esc(word) + '</span>';
+      } else {
+        html += esc(word);
+      }
+      i = end;
+      continue;
+    }
+    // Punctuation
+    if (/[{}()\[\];,.<>!~&|^?:%+\-*\/=]/.test(code[i])) {
+      html += '<span class="t-punct">' + esc(code[i]) + '</span>';
+      i++;
+      continue;
+    }
+    // Default
+    html += esc(code[i]);
+    i++;
+  }
+  return html;
+}
+
+function highlightGeneric(code) {
+  return esc(code);
+}
+
+function getHighlighter(lang) {
+  if (lang === 'c') return highlightC;
+  return highlightGeneric;
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── Editor Core Functions ──────────────────────────────
+function updateHighlight() {
+  if (activeFileIdx < 0) return;
+  const f = openFiles[activeFileIdx];
+  const highlighter = getHighlighter(f.lang);
+  highlight.innerHTML = highlighter(textarea.value) + '\n';
+}
+
+function updateGutter() {
+  const lines = textarea.value.split('\n').length;
+  let html = '';
+  for (let i = 1; i <= lines; i++) {
+    html += '<span class="ln' + (i === currentLine ? ' active' : '') + '">' + i + '</span>';
+  }
+  gutter.innerHTML = html;
+}
+
+function updateActiveLine() {
+  const lineH = 21; // line-height: 1.5 * 14px
+  const scrollTop = textarea.scrollTop;
+  const top = (currentLine - 1) * lineH - scrollTop + 4; // +4 for padding
+  activeLine.style.top = top + 'px';
+  activeLine.style.height = lineH + 'px';
+}
+
+function updateCursorPos() {
+  const pos = textarea.selectionStart;
+  const text = textarea.value.substring(0, pos);
+  const lines = text.split('\n');
+  currentLine = lines.length;
+  currentCol = lines[lines.length - 1].length + 1;
+  $('sb-pos').textContent = 'Ln ' + currentLine + ', Col ' + currentCol;
+  // Update gutter active line
+  const gutterLines = gutter.children;
+  for (let i = 0; i < gutterLines.length; i++) {
+    gutterLines[i].classList.toggle('active', i === currentLine - 1);
+  }
+  updateActiveLine();
+}
+
+function syncScroll() {
+  highlight.scrollTop = textarea.scrollTop;
+  highlight.scrollLeft = textarea.scrollLeft;
+  gutter.scrollTop = textarea.scrollTop;
+  updateActiveLine();
+  updateMinimap();
+}
+
+// ─── Undo/Redo ──────────────────────────────────────────
+function pushUndo() {
+  const val = textarea.value;
+  const pos = textarea.selectionStart;
+  if (undoStack.length > 0 && undoStack[undoStack.length-1].val === val) return;
+  undoStack.push({ val, pos });
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+  redoStack = [];
+}
+
+function doUndo() {
+  if (undoStack.length === 0) return;
+  redoStack.push({ val: textarea.value, pos: textarea.selectionStart });
+  const state = undoStack.pop();
+  textarea.value = state.val;
+  textarea.setSelectionRange(state.pos, state.pos);
+  onContentChanged();
+}
+
+function doRedo() {
+  if (redoStack.length === 0) return;
+  undoStack.push({ val: textarea.value, pos: textarea.selectionStart });
+  const state = redoStack.pop();
+  textarea.value = state.val;
+  textarea.setSelectionRange(state.pos, state.pos);
+  onContentChanged();
+}
+
+function onContentChanged() {
+  if (activeFileIdx >= 0) {
+    const f = openFiles[activeFileIdx];
+    f.modified = textarea.value !== f.content;
+    updateTitle();
+    updateTabs();
+  }
+  updateHighlight();
+  updateGutter();
+  updateCursorPos();
+}
+
+// ─── Key Handling ───────────────────────────────────────
+textarea.addEventListener('keydown', function(e) {
+  const start = this.selectionStart, end = this.selectionEnd;
+  const val = this.value;
+
+  // Tab
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    pushUndo();
+    if (e.shiftKey) {
+      // Outdent
+      const lines = getSelectedLines();
+      const newText = lines.text.replace(/^( {1,4}|\t)/gm, '');
+      replaceRange(lines.start, lines.end, newText);
+    } else if (start === end) {
+      insertAt(start, '    ');
+    } else {
+      const lines = getSelectedLines();
+      const newText = lines.text.replace(/^/gm, '    ');
+      replaceRange(lines.start, lines.end, newText);
+    }
+    onContentChanged();
+    return;
+  }
+
+  // Enter — auto indent
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    pushUndo();
+    const before = val.substring(0, start);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const currentLineText = before.substring(lineStart);
+    const indent = currentLineText.match(/^\s*/)[0];
+    const lastChar = before.trimEnd().slice(-1);
+    let extra = '';
+    if (lastChar === '{' || lastChar === '(' || lastChar === '[') {
+      extra = '    ';
+      const after = val.substring(end);
+      const nextChar = after.trimStart()[0];
+      if ((lastChar === '{' && nextChar === '}') || (lastChar === '(' && nextChar === ')') || (lastChar === '[' && nextChar === ']')) {
+        insertAt(start, '\n' + indent + extra + '\n' + indent);
+        textarea.setSelectionRange(start + 1 + indent.length + extra.length, start + 1 + indent.length + extra.length);
+        onContentChanged();
+        return;
+      }
+    }
+    insertAt(start, '\n' + indent + extra);
+    onContentChanged();
+    return;
+  }
+
+  // Auto-close brackets
+  const pairs = { '{': '}', '(': ')', '[': ']', '"': '"', "'": "'", '`': '`' };
+  if (pairs[e.key] && start === end) {
+    e.preventDefault();
+    pushUndo();
+    insertAt(start, e.key + pairs[e.key]);
+    textarea.setSelectionRange(start + 1, start + 1);
+    onContentChanged();
+    return;
+  }
+
+  // Skip closing bracket
+  if ((e.key === '}' || e.key === ')' || e.key === ']' || e.key === '"' || e.key === "'") && val[end] === e.key) {
+    e.preventDefault();
+    textarea.setSelectionRange(end + 1, end + 1);
+    updateCursorPos();
+    return;
+  }
+
+  // Backspace — smart
+  if (e.key === 'Backspace' && start === end && start > 0) {
+    const beforeChar = val[start - 1];
+    const afterChar = val[start];
+    const pairMap = { '{': '}', '(': ')', '[': ']', '"': '"', "'": "'", '`': '`' };
+    if (pairMap[beforeChar] === afterChar) {
+      e.preventDefault();
+      pushUndo();
+      textarea.value = val.substring(0, start - 1) + val.substring(end + 1);
+      textarea.setSelectionRange(start - 1, start - 1);
+      onContentChanged();
+      return;
+    }
+    // Dedent spaces
+    const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+    const beforeCursor = val.substring(lineStart, start);
+    if (/^ +$/.test(beforeCursor) && beforeCursor.length >= 4) {
+      e.preventDefault();
+      pushUndo();
+      const remove = beforeCursor.length % 4 || 4;
+      textarea.value = val.substring(0, start - remove) + val.substring(end);
+      textarea.setSelectionRange(start - remove, start - remove);
+      onContentChanged();
+      return;
+    }
+  }
+
+  // Ctrl+Z
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); return; }
+  // Ctrl+Shift+Z or Ctrl+Y
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); doRedo(); return; }
+  // Ctrl+F
+  if ((e.ctrlKey || e.metaKey) && e.key === 'f') { e.preventDefault(); toggleFind(); return; }
+  // Ctrl+/  toggle comment
+  if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+    e.preventDefault();
+    pushUndo();
+    const lines = getSelectedLines();
+    const allCommented = lines.text.split('\n').every(l => /^\s*\/\//.test(l) || l.trim() === '');
+    let newText;
+    if (allCommented) {
+      newText = lines.text.replace(/^(\s*)\/\/ ?/gm, '$1');
+    } else {
+      newText = lines.text.replace(/^/gm, '// ');
+    }
+    replaceRange(lines.start, lines.end, newText);
+    onContentChanged();
+    return;
+  }
+  // Ctrl+D — select word
+  if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
+    e.preventDefault();
+    const wordBound = getWordAt(start);
+    textarea.setSelectionRange(wordBound.start, wordBound.end);
+    updateCursorPos();
+    return;
+  }
+});
+
+textarea.addEventListener('input', function() {
+  pushUndo();
+  onContentChanged();
+});
+
+textarea.addEventListener('scroll', syncScroll);
+textarea.addEventListener('click', function() { updateCursorPos(); hideAutocomplete(); });
+textarea.addEventListener('keyup', function(e) {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) updateCursorPos();
+});
+
+// ─── Helpers ────────────────────────────────────────────
+function insertAt(pos, text) {
+  const val = textarea.value;
+  textarea.value = val.substring(0, pos) + text + val.substring(pos);
+  textarea.setSelectionRange(pos + text.length, pos + text.length);
+}
+
+function replaceRange(start, end, text) {
+  const val = textarea.value;
+  textarea.value = val.substring(0, start) + text + val.substring(end);
+  textarea.setSelectionRange(start, start + text.length);
+}
+
+function getSelectedLines() {
+  const val = textarea.value;
+  let start = textarea.selectionStart, end = textarea.selectionEnd;
+  start = val.lastIndexOf('\n', start - 1) + 1;
+  if (end > start && val[end - 1] === '\n') end--;
+  let lineEnd = val.indexOf('\n', end);
+  if (lineEnd < 0) lineEnd = val.length;
+  return { start, end: lineEnd, text: val.substring(start, lineEnd) };
+}
+
+function getWordAt(pos) {
+  const val = textarea.value;
+  let start = pos, end = pos;
+  while (start > 0 && /[a-zA-Z0-9_]/.test(val[start - 1])) start--;
+  while (end < val.length && /[a-zA-Z0-9_]/.test(val[end])) end++;
+  return { start, end };
+}
+
+// ─── Find/Replace ───────────────────────────────────────
+function toggleFind() {
+  findState.open = !findState.open;
+  findBar.classList.toggle('show', findState.open);
+  if (findState.open) {
+    findInput.focus();
+    const sel = textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+    if (sel) findInput.value = sel;
+    doFind();
+  }
+}
+
+function doFind() {
+  const query = findInput.value;
+  findState.matches = [];
+  findState.currentMatch = -1;
+  if (!query) { findCount.textContent = ''; updateHighlight(); return; }
+  try {
+    let flags = 'g';
+    if (!findState.matchCase) flags += 'i';
+    const pattern = findState.useRegex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(pattern, flags);
+    let match;
+    while ((match = re.exec(textarea.value)) !== null) {
+      findState.matches.push({ start: match.index, end: match.index + match[0].length });
+      if (re.lastIndex === match.index) re.lastIndex++;
+    }
+  } catch(e) {}
+  findCount.textContent = findState.matches.length > 0 ? findState.matches.length + ' 个结果' : '无结果';
+  if (findState.matches.length > 0) findNext();
+  updateHighlight();
+}
+
+function findNext() {
+  if (findState.matches.length === 0) return;
+  findState.currentMatch = (findState.currentMatch + 1) % findState.matches.length;
+  const m = findState.matches[findState.currentMatch];
+  textarea.setSelectionRange(m.start, m.end);
+  textarea.focus();
+  updateCursorPos();
+  findCount.textContent = (findState.currentMatch + 1) + '/' + findState.matches.length;
+}
+
+function findPrev() {
+  if (findState.matches.length === 0) return;
+  findState.currentMatch = (findState.currentMatch - 1 + findState.matches.length) % findState.matches.length;
+  const m = findState.matches[findState.currentMatch];
+  textarea.setSelectionRange(m.start, m.end);
+  textarea.focus();
+  updateCursorPos();
+  findCount.textContent = (findState.currentMatch + 1) + '/' + findState.matches.length;
+}
+
+findInput.addEventListener('input', doFind);
+$('btn-fnext').addEventListener('click', findNext);
+$('btn-fprev').addEventListener('click', findPrev);
+$('btn-fclose').addEventListener('click', toggleFind);
+$('btn-regex').addEventListener('click', function() {
+  findState.useRegex = !findState.useRegex;
+  this.classList.toggle('active', findState.useRegex);
+  doFind();
+});
+$('btn-case').addEventListener('click', function() {
+  findState.matchCase = !findState.matchCase;
+  this.classList.toggle('active', findState.matchCase);
+  doFind();
+});
+
+// ─── Extra Keys Toolbar ─────────────────────────────────
+const EK_KEYS = [
+  'Tab', '↹',  null,
+  '{', '}', '(', ')', '[', ']', null,
+  ';', ':', '#', null,
+  '"', "'", null,
+  '<', '>', '=', '!', null,
+  '&', '|', '^', '~', null,
+  '+', '-', '*', '/', '%', null,
+  '\\', '_', '.', ',', null,
+  '←', '→'
+];
+
+function initExtraKeys() {
+  EK_KEYS.forEach(key => {
+    if (key === null) {
+      const sep = document.createElement('span');
+      sep.className = 'ek-sep';
+      extrakeys.appendChild(sep);
+      return;
+    }
+    const btn = document.createElement('button');
+    btn.className = 'ek';
+    btn.textContent = key === 'Tab' ? '⇥' : key;
+    btn.addEventListener('click', () => {
+      textarea.focus();
+      if (key === 'Tab' || key === '↹') {
+        pushUndo();
+        insertAt(textarea.selectionStart, '    ');
+        onContentChanged();
+      } else if (key === '←') {
+        const pos = Math.max(0, textarea.selectionStart - 1);
+        textarea.setSelectionRange(pos, pos);
+        updateCursorPos();
+      } else if (key === '→') {
+        const pos = Math.min(textarea.value.length, textarea.selectionStart + 1);
+        textarea.setSelectionRange(pos, pos);
+        updateCursorPos();
+      } else {
+        pushUndo();
+        const pairs = { '{': '}', '(': ')', '[': ']' };
+        if (pairs[key]) {
+          const pos = textarea.selectionStart;
+          insertAt(pos, key + pairs[key]);
+          textarea.setSelectionRange(pos + 1, pos + 1);
+        } else {
+          insertAt(textarea.selectionStart, key);
+        }
+        onContentChanged();
+      }
+    });
+    extrakeys.appendChild(btn);
+  });
+}
+
+// ─── Minimap ────────────────────────────────────────────
+function updateMinimap() {
+  const canvas = $('minimap-canvas');
+  const viewport = $('mm-viewport');
+  if (!canvas || canvas.offsetWidth === 0) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.offsetWidth, h = canvas.offsetHeight;
+  canvas.width = w * 2; canvas.height = h * 2;
+  ctx.scale(2, 2);
+  ctx.clearRect(0, 0, w, h);
+  const lines = textarea.value.split('\n');
+  const lineH = 2;
+  const scale = Math.min(1, h / (lines.length * lineH));
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  lines.forEach((line, i) => {
+    const y = i * lineH * scale;
+    const len = Math.min(line.length, 80);
+    if (len > 0) {
+      ctx.fillRect(2, y, len * 0.5, lineH * scale * 0.8);
+    }
+  });
+  // Viewport indicator
+  const totalH = lines.length * 21;
+  const visibleH = textarea.clientHeight;
+  const scrollRatio = textarea.scrollTop / Math.max(1, totalH - visibleH);
+  const vpH = Math.max(10, (visibleH / totalH) * h);
+  const vpTop = scrollRatio * (h - vpH);
+  viewport.style.top = vpTop + 'px';
+  viewport.style.height = vpH + 'px';
+}
+
+// ─── Title Bar Buttons ──────────────────────────────────
+$('btn-menu').addEventListener('click', () => toggleSidebar());
+$('btn-undo').addEventListener('click', doUndo);
+$('btn-redo').addEventListener('click', doRedo);
+$('btn-find').addEventListener('click', toggleFind);
+$('btn-run').addEventListener('click', () => {
+  if (typeof AndroidBridge !== 'undefined') {
+    AndroidBridge.onRunRequested();
+  }
+});
+
+sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
+
+// Activity bar buttons
+document.querySelectorAll('.ab-btn[data-panel]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const panel = btn.dataset.panel;
+    if (panel === 'explorer') {
+      toggleSidebar();
+    }
+  });
+});
+
+// ─── Android Bridge (API) ───────────────────────────────
+window.editorSetContent = function(text) {
+  if (activeFileIdx < 0) return;
+  pushUndo();
+  textarea.value = text;
+  onContentChanged();
+};
+window.editorGetContent = function() { return textarea.value; };
+window.editorSetLanguage = function(lang) {
+  if (activeFileIdx < 0) return;
+  openFiles[activeFileIdx].lang = lang;
+  updateHighlight();
+  updateStatusLang();
+};
+window.editorSetTheme = function(theme) { /* future */ };
+window.editorSetFontSize = function(size) {
+  document.documentElement.style.setProperty('font-size', size + 'px');
+};
+window.editorUndo = doUndo;
+window.editorRedo = doRedo;
+window.editorFind = toggleFind;
+window.editorGoToLine = function(line) {
+  const lines = textarea.value.split('\n');
+  if (line < 1 || line > lines.length) return;
+  let pos = 0;
+  for (let i = 0; i < line - 1; i++) pos += lines[i].length + 1;
+  textarea.setSelectionRange(pos, pos);
+  textarea.focus();
+  updateCursorPos();
+  // Scroll to line
+  textarea.scrollTop = (line - 1) * 21;
+  syncScroll();
+};
+window.editorInsertText = function(text) {
+  pushUndo();
+  insertAt(textarea.selectionStart, text);
+  onContentChanged();
+};
+window.editorFocus = function() { textarea.focus(); };
+
+// ─── Autocomplete ───────────────────────────────────────
+function hideAutocomplete() { acPopup.classList.remove('show'); }
+
+// ─── Init ───────────────────────────────────────────────
+function init() {
+  // Render file tree
+  renderTree(PROJECT, fileTree, '', 0);
+  // Expand 'src' by default
+  const firstDir = fileTree.querySelector('.tree-item');
+  if (firstDir) firstDir.click();
+
+  // Init extra keys
+  initExtraKeys();
+
+  // Mobile: start with sidebar hidden
+  if (window.innerWidth <= 600) {
+    toggleSidebar(false);
+  }
+
+  // Auto-open main.c
+  const mainFile = findFileInProject(PROJECT, 'main.c');
+  if (mainFile) {
+    openFile('src/main.c', mainFile.name, mainFile.lang, mainFile.content);
+  }
+
+  // Notify Android
+  if (typeof AndroidBridge !== 'undefined') {
+    AndroidBridge.onEditorReady();
+  }
+
+  // Window resize
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 600) {
+      sidebarOverlay.classList.remove('show');
+    }
+    updateMinimap();
+  });
+}
+
+function findFileInProject(node, name) {
+  if (node.name === name && !node.children) return node;
+  if (node.children) {
+    for (const child of node.children) {
+      const found = findFileInProject(child, name);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+init();
+})();
+</script>
+</body>
+</html>

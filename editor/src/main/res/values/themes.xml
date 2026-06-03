@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.LinodxEditor" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorBackground">#1E1E1E</item>
+    </style>
+</resources>
